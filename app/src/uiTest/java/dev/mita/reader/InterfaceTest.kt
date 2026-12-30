@@ -1,0 +1,82 @@
+package dev.mita.reader
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w384dp-h824dp-xxhdpi")
+class InterfaceTest {
+    private fun views(v: View): List<View> = listOf(v) +
+        if (v is ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+
+    @Test fun homeSwitchEnablesOtherApps() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val all = views(activity.window.decorView)
+        val toggle = all.filterIsInstance<Switch>().single()
+        assertFalse(toggle.isChecked)
+        toggle.performClick()
+        assertTrue(activity.getSharedPreferences(PREFS, 0).getBoolean(ENABLED, false))
+        assertTrue(all.filterIsInstance<TextView>().any { it.text.contains("browser") })
+    }
+
+    @Test fun bubbleToCompactPlayerAndBack() {
+        val service = Robolectric.buildService(ReaderService::class.java).create().get()
+        val panel = Panel(service)
+        val root = Panel::class.java.getDeclaredField("container").apply {
+            isAccessible = true
+        }.get(panel) as View
+        fun tap(name: String) {
+            val button = views(root).first { it.contentDescription?.toString()?.startsWith(name) == true }
+            assertTrue(button.performClick())
+        }
+        var clicked = false
+        panel.idle { clicked = true }
+        assertTrue(root.measuredHeight >= 100)
+        tap("Read from here")
+        assertTrue(clicked)
+        panel.collecting(0, {}, {})
+        panel.collecting(123, {}, { clicked = false })
+        tap("Stop & listen")
+        assertFalse(clicked)
+        val playback = Robolectric.buildService(PlaybackService::class.java).create().get()
+        panel.attachPlayer(playback) { clicked = true }
+        panel.playback(PlayerState(0, 10, true, 1f))
+        panel.playback(PlayerState(2, 10, true, 1f))
+        assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
+        tap("Collapse")
+        assertTrue(views(root).none { it is SeekBar })
+        tap("Expand player")
+        assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
+        tap("End reading")
+        assertTrue(clicked)
+        panel.remove()
+    }
+
+    @Test fun serviceTransportAndRememberedSpeed() {
+        val service = Robolectric.buildService(PlaybackService::class.java).create().get()
+        val states = mutableListOf<PlayerState>()
+        service.begin("First\n\nSecond\n\nThird", { states.add(it) }, { fail(it) })
+        try {
+            assertEquals(PlayerState(0, 3, true, 1f), states.last())
+            service.play(false)
+            service.step(1)
+            service.rate(1.5f)
+            assertEquals(PlayerState(1, 3, false, 1.5f), states.last())
+            service.seek(2)
+            service.play(true)
+            assertEquals(PlayerState(2, 3, true, 1.5f), states.last())
+            assertEquals(1.5f, service.getSharedPreferences(PREFS, 0).getFloat(SPEED, 1f))
+        } finally {
+            service.release()
+        }
+    }
+}

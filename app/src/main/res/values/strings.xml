@@ -1,4 +1,5 @@
 <resources>
     <string name="open_settings">Open accessibility settings</string>
-    <string name="service_description">For the MITA test, tapping Scan reads accessible text and scrolls the ChatGPT window, using short upward swipe gestures if precise scroll actions are unavailable. Only test public sample content. Text stays in memory and is shared with your selected speech engine only when you tap Listen. Close clears it. Turn this service off here to remove the controls.</string>
+    <string name="service_description">Tap the MITA bubble to read accessible text in ChatGPT or apps you enable. MITA can scroll with short upward swipes. Reading stops collecting when the window changes. Your offline speech engine speaks the temporary text. Close clears it. Turn the service off here to remove the bubble.</string>
+    <string name="across">Read across apps</string>
 </resources>

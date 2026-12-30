@@ -1,56 +1,42 @@
-# MITA Reader · M0.4 phone test
+# MITA Reader · Player 1
 
-A local Android experiment for a Samsung Galaxy S23 Ultra running Android 13 or later. This build tests the official ChatGPT Android app. On M0.3 the owner reported the long story scrolled to the end and was read without overlap. M0.4 tests more natural offline phrasing. Please use only a public sample answer.
+An offline Android reader for accessible on-screen text. Designed for a Samsung Galaxy S23 Ultra on Android 13 or newer. ChatGPT's long-story test passed on the owner's phone in M0.3. The new controls and other apps need phone testing.
 
-## Updating the test build
+## Update or install
 
-Turn off MITA Reader under Accessibility → Installed apps. Open **MITA-Reader-M0.4.apk**, tap **Update**, then re-enable the service. The service still uses the gesture capability added in M0.2. During Scan it can swipe up a short distance inside ChatGPT when precise scroll amounts are unavailable. Keep your hands off the screen until the scan ends unless you want to cancel. An in-flight swipe can finish after cancellation.
+1. If upgrading, turn MITA Reader off under **Settings → Accessibility → Installed apps**. Download **MITA-Reader-Player-1.apk**. In **My Files → Downloads** tap the file and choose **Update** or **Install**, then **Open**. This is a personal debug build. Grant installation permission only to a trusted download source and revoke it afterwards.
+2. In MITA Reader switch on **Read across apps** for browsers, social apps, texts and email. Leave it off for ChatGPT only. There is no list to configure.
+3. Tap **Open accessibility settings → Installed apps → MITA Reader**. Read Android's warning and turn the reader on. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If device policy blocks installation or access, stop and report the message.
+4. To disable the bubble, switch MITA Reader off in Accessibility. To change your preferred speech engine, search Settings for **Text-to-speech**. Install an offline English voice and verify **Play** with Wi-Fi and mobile data off.
 
-One scroll alone cannot tell us whether the whole reply was captured. Android may expose several screens of text at once. Before tapping Listen, note the stop message and the Station line for the sample below. The two word counts show the initial sample and final total. Views counts only samples that added text. The movement count includes attempts that returned no new text. A partial result can still contain the full reply, so compare it with the actual ending. The full player and skip controls are still deferred.
+## Listening
 
-## Compare the voice on M0.4
+- Open an article or conversation full screen. Hide the keyboard. Position the first words you want to hear near the top. Tap the round reader icon. Drag it to move it.
+- Keep the source open while the app collects and scrolls. Avoid touching the page during collection. **Cancel** discards the scan. A swipe already in motion can finish. **Stop & listen** plays only the text already collected. Use it for long or endless feeds.
+- At an apparent end playback starts. If the app can't establish continuity or can only read the open screen, **Listen** plays the portion collected. **Retry** starts again at the current position. Reposition the page first if needed. **Close** clears everything. An unattended partial result clears after two minutes.
+- Drag the player by the title. Use previous, pause/resume, next and the slider to move by paragraph. Change speed with **1× / 1.25× / 1.5× / 2×**. The choice persists. Resume and speed changes can repeat part of the current sentence.
+- Tap **−** to minimize. Tap the icon or speed to expand. The center button works in either size. Tap **×** to stop and clear. Android provides media controls during playback, including while locked where supported. Audio interruptions may pause the reader. Resume manually.
 
-Use **Scan → Listen** on the same public story as before. Listen for odd pauses in the middle of a sentence, particularly where the phone scrolled, and for how questions and dialogue sound. Check that the ending still plays. No need to send any text or diagnostic counts.
+## What to try on the phone
 
-MITA keeps the wording as written. It chooses an installed offline English voice by the engine’s quality rating, preferring the engine’s current voice and then the phone's region on ties. It cannot create a new speaking style that the engine does not support. To compare engines on Samsung, search Settings for **Text-to-speech**, find **Preferred engine**, and use **Play** to compare installed engines if available. This changes the phone-wide setting. Keep an offline English voice installed for the chosen engine. Test with Wi-Fi and mobile data off. Close the current MITA session before rescanning.
+Start with a long public Chrome article. Check the first and last phrases and watch for duplicated text. Pause, move the slider, change speed, minimize, switch apps, lock and unlock, then close. Repeat the previously successful ChatGPT story. On a feed try **Stop & listen** after two scrolls. Check that **Cancel** leaves no audio and that an app switch during collection never adds another app's text.
 
-## Install and enable
+Try the same steps on public or synthetic examples in Firefox, Claude, X, Reddit, Facebook or Marketplace, Messenger, Messages, Gmail and Outlook/Hotmail. For private apps use a harmless test message. Report only the app name and what happened. No private text or screen recording is needed.
 
-1. Open **MITA-Reader-M0.4.apk** on the phone, tap **Install**, then **Open**. This is a personal debug build. Only grant the download app permission to install unknown apps if you trust the file. Revoke that permission afterwards. If security policy blocks installation, stop and report the message.
-2. In Settings, search for **Text-to-speech**. Check that the preferred Samsung or Google engine has an English voice downloaded. The engine's settings usually have **Install voice data**. Test the voice with Wi-Fi and mobile data off.
-3. In MITA Reader tap **Open accessibility settings** → **Installed apps** → **MITA Reader**. Read Android's warning before enabling. This powerful permission allows inspecting app windows and performing accessibility actions. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If unavailable, stop and report what the phone says.
-4. A fixed **Scan** button should appear at the right. To remove it, turn off MITA Reader in the same Accessibility menu. Disable it after testing. Uninstalling also removes it.
+## Privacy and limitations
 
-## Check the end of a long answer
+The accessibility service can inspect windows and perform short upward swipes. It starts only on a tap and selects the current app and window for that scan. The cross-app switch allows ordinary launchable apps. It does not grant access to inbox databases, accounts or notification history. Browser support requires an accessible web content area. Some pages expose only part of the text or hide it. Lists, ads and controls can be mixed into a reading. Opening an individual post or email usually gives a clearer boundary. Do not rely on detection of every protected view or page change within the same window. Avoid sensitive content.
 
-In a fresh chat, ask for this public fixture while online.
-
-> Write 24 short paragraphs about space, each about 30 words. Start each with the word Station followed by its number from 1 through 24. Use plain text, one paragraph per station, without a summary or introduction.
-
-1. Wait until the answer is finished. Check the numbers in the actual reply. Place **Station 8** at the top of the screen. Hide the keyboard. Use portrait, full screen, and switch on airplane mode with Wi-Fi off if the reply stays loaded.
-2. Tap **Scan** once. Keep ChatGPT visible without touching it as it scrolls. **Cancel** discards the scan. Changing apps during scanning should interrupt it.
-3. Look for **Stations 8–24 in order**. This diagnostic checks only the numbered labels, so listen for missing or repeated words too. A different range, gap, repeat or missing Station line is important to report. **Possible end** needs confirmation. **Partial** means MITA could not establish completion. **Close** discards the result. It expires after two minutes if idle.
-4. Tap **Listen**. Check that speech begins at Station 8 and goes through 24 once each, in order, without reading the composer or controls. Press Home during speech, then lock the screen for 15 seconds. Check whether speech continues. Unlock and tap **Close** to stop early. This is a speech proof without a media notification or playback controls.
-5. Tell the developer the stop message, Station line, counts, first and last stations heard, skips or repeats, unwanted controls, and whether Home and lock worked. Include Android, One UI and ChatGPT versions if possible. No private text or screen recording is needed.
-
-## Additional M0 checks
-
-- Repeat from midway through a long paragraph and compare the first spoken words with the first visible line. “Check clipped start” means MITA could not verify the character boundary.
-- In a separate public reply, place prose around a heading, bullets, a code block, a table and a URL. Also try an existing public image and chart if available. Note which elements got a spoken omission marker and which leaked text or went unannounced. The panel reports counts for the last sample only.
-- Try Cancel during a long scan. Check that new scrolls stop and no speech follows. Test switching apps during a scan separately. Disabling accessibility should remove the panel and stop the session.
-
-## Privacy and limits
-
-No internet, storage, microphone, screenshot, clipboard or separate overlay permission. Android supplies the accessibility overlay. MITA does not save or log captured text. Listen passes text to the selected system speech engine with a voice advertised as offline. Use a trusted engine and airplane mode for testing. The button remains visible across apps while enabled. Only tap Scan in the intended ChatGPT conversation.
-
-Android accessibility data can be incomplete, include offscreen lines or omit visual semantics. The service cannot reliably distinguish every protected surface or conversation inside the same app. Avoid sensitive chats. A full-page jump can leave no overlap and stop collection. No OCR in M0. The Android gesture fallback is limited to the selected scroller during a scan.
+No internet, microphone, storage, contact, SMS or screenshot permission. Only the app-scope and speed preferences are saved. The media service keeps text in memory and passes it to an installed voice advertised as offline. Use a trusted speech engine. Media metadata contains only the app name, position and rate. Closing, revoking access or finishing clears the session. No OCR or cloud speech in this build.
 
 ## Development
 
-Use JDK 17, Android SDK 35 and Build Tools 35.0.0. Set ANDROID_HOME or sdk.dir in local.properties. From the checkout run:
+Use JDK 17, Android SDK 35 and Build Tools 35.0.0. Set ANDROID_HOME or sdk.dir in local.properties. In the prepared cloud shell run `source /workspace/scratch/activate` first. From the checkout run:
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug lintDebug
 ```
 
-Output is `app/build/outputs/apk/debug/app-debug.apk`. See [handoff](docs/PROGRESS.md), [agent rules](AGENTS.md) and the [original specification](docs/SPEC.md). The M0 gate remains closed until the owner validates extraction on the S23 Ultra.
+The signed debug build is `app/build/outputs/apk/debug/app-debug.apk`. See [handoff](docs/PROGRESS.md), [agent rules](AGENTS.md) and the [original specification](docs/SPEC.md).
+
+Optional Android 15 interface simulations use `./gradlew -PuiTests -Pandroid.useAndroidX=true testDebugUnitTest`. These test-only libraries do not ship in the APK. Use the writable Java home described in the handoff in the prepared cloud environment.

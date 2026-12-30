@@ -1,47 +1,124 @@
 package dev.mita.reader
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Insets
+import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
-import android.widget.Button
+import android.view.accessibility.AccessibilityManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private lateinit var status: TextView
+    private lateinit var instruction: TextView
+    private val muted = 0xff49636b.toInt()
+
+    override fun onResume() {
+        super.onResume()
+        val enabled = getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo.serviceInfo.packageName == packageName }
+        status.text = if (enabled) "Ready to read" else "Turn on the reader"
+        instruction.text = if (enabled)
+            "Open the text you want to hear. Tap the floating reader icon to start from here."
+        else "In Accessibility, open Installed apps, choose MITA Reader and turn it on."
+    }
+
+    private fun LinearLayout.card(color: Int, body: LinearLayout.() -> Unit) {
+        addView(column().apply {
+            background = rounded(color, 26)
+            val pad = dp(20)
+            setPadding(pad, pad, pad, pad)
+            body()
+        })
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val gap = (resources.displayMetrics.density * 24).toInt()
-        fun label(value: String, size: Float = 17f) {
-            column.addView(TextView(this).apply {
-                text = value
-                textSize = size
-                setTextColor(0xff183040.toInt())
-                setPadding(0, 0, 0, gap)
+        window.decorView.setBackgroundColor(PAPER)
+        val preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val page = column().apply {
+            addView(row().apply {
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.reader_icon)
+                }, dp(40), dp(40))
+                gap(10)
+                flex(label("MITA Reader", 22, INK, true))
+                addView(label("OFFLINE", 11, SEA, true).apply {
+                    letterSpacing = 0.1f
+                    background = rounded(0xffdaf6eb.toInt())
+                    setPadding(dp(12), dp(7), dp(12), dp(7))
+                })
             })
+            gap(26)
+            card(INK) {
+                addView(label("ACCESSIBILITY", 12, MINT, true).apply { letterSpacing = 0.12f })
+                gap(12)
+                status = label("", 28, Color.WHITE, true)
+                status.isAccessibilityHeading = true
+                addView(status)
+                gap(10)
+                instruction = label("", 16, PAPER)
+                addView(instruction)
+                gap(18)
+                addView(pill(getString(R.string.open_settings), MINT, INK) {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                })
+            }
+            gap(14)
+            card(Color.WHITE) {
+                val mode = label("", 15, muted)
+                fun explain(all: Boolean) {
+                    mode.text = if (all)
+                        "Tap the bubble in a browser, social feed, message or email. Only the open app is read. Some pages hide their text."
+                    else "ChatGPT only. Turn this on to read in other apps with the same bubble."
+                }
+                val toggle = Switch(context).apply {
+                    setText(R.string.across)
+                    setTextColor(INK)
+                    textSize = 18f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    minimumHeight = dp(48)
+                    isChecked = preferences.getBoolean(ENABLED, false)
+                    explain(isChecked)
+                    setOnCheckedChangeListener { _, value ->
+                        preferences.edit().putBoolean(ENABLED, value).apply()
+                        explain(value)
+                    }
+                }
+                addView(toggle)
+                gap(4)
+                addView(mode)
+            }
+            gap(22)
+            addView(label("Using the bubble", 19, INK, true).apply { isAccessibilityHeading = true })
+            gap(10)
+            addView(label("Drag it to move. Tap to collect text and scroll. Keep the app open until listening starts, or tap Stop & listen to hear what’s ready.", 16, muted))
+            gap(10)
+            addView(label("Use the slider to jump between paragraphs. Minimize with − and end with ×. Turn off MITA Reader in Accessibility to remove the bubble.", 16, muted))
+            gap(18)
+            addView(label("Privacy", 18, INK, true))
+            gap(6)
+            addView(label("Accessibility lets MITA inspect windows and swipe. Reading starts only when you tap. Avoid sensitive screens. Text stays in memory and goes to your installed offline English speech engine. Nothing is saved except your preferences.", 15, muted))
+            gap(24)
         }
-        label("MITA Reader", 30f)
-        label("ChatGPT extraction test  ·  M0.4", 20f)
-        label("Android accessibility access lets MITA inspect windows and perform gestures. MITA uses short upward swipes when precise scrolling is unavailable. Scan reads only the active ChatGPT conversation area, starting where you are. This experiment can miss text or include earlier lines. Use a public test answer only.")
-        label("Nothing is saved or uploaded by MITA. Listen passes the result to your installed speech engine using an offline English voice. For this test, use airplane mode after loading the answer.")
-        label("1. Open Accessibility → Installed apps → MITA Reader and enable it. The Scan button stays on screen. Turn off the same switch after testing.")
-        column.addView(Button(this).apply {
-            setText(R.string.open_settings)
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        })
-        label("\n2. Open a finished ChatGPT answer full screen. Hide the keyboard. Tap Scan and let the phone scroll without touching it.")
-        label("3. Check the result. Listen tests speech, even after switching apps. Close clears the result. Cancel discards a scan. An end indication still needs your comparison.")
-        setContentView(ScrollView(this).apply {
-            addView(column)
+        val scroll = ScrollView(this).apply {
+            addView(page)
             setOnApplyWindowInsetsListener { view, insets ->
-                val safe: Insets = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(gap + safe.left, gap + safe.top, gap + safe.right, gap + safe.bottom)
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val pad = dp(20)
+                view.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, bars.bottom)
                 insets
             }
-        })
+        }
+        setContentView(scroll)
     }
 }

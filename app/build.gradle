@@ -23,3 +23,12 @@ android {
 dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
+
+// Optional framework simulations. Neither Robolectric nor its Android runtime ships in the APK.
+if (project.hasProperty('uiTests')) {
+    android.testOptions.unitTests.includeAndroidResources = true
+    android.sourceSets.test.java.srcDir('src/uiTest/java')
+    dependencies {
+        testImplementation 'org.robolectric:robolectric:4.14.1'
+    }
+}
