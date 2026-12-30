@@ -1,10 +1,10 @@
-# MITA Reader · Player 2
+# MITA Reader · Player 3
 
 An offline Android reader for accessible on-screen text. Designed for a Samsung Galaxy S23 Ultra on Android 13 or newer. ChatGPT's long-story test passed on the owner's phone in M0.3. The new controls and other apps need phone testing.
 
 ## Update or install
 
-1. If upgrading, turn MITA Reader off under **Settings → Accessibility → Installed apps**. Download **MITA-Reader-Player-2.apk**. In **My Files → Downloads** tap the file and choose **Update** or **Install**, then **Open**. This is a personal debug build. Grant installation permission only to a trusted download source and revoke it afterwards.
+1. If upgrading, turn MITA Reader off under **Settings → Accessibility → Installed apps**. Download **MITA-Reader-Player-3.apk**. In **My Files → Downloads** tap the file and choose **Update** or **Install**, then **Open**. This is a personal debug build. Grant installation permission only to a trusted download source and revoke it afterwards.
 2. In MITA Reader switch on **Read across apps** for browsers, social apps, texts and email. Leave it off for ChatGPT only. There is no list to configure.
 3. Tap **Open accessibility settings → Installed apps → MITA Reader**. Read Android's warning and turn the reader on. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If device policy blocks installation or access, stop and report the message.
 4. To disable the bubble, switch MITA Reader off in Accessibility. To change your preferred speech engine, search Settings for **Text-to-speech**. Install an offline English voice and verify **Play** with Wi-Fi and mobile data off.
@@ -14,15 +14,15 @@ An offline Android reader for accessible on-screen text. Designed for a Samsung 
 - Open an article or conversation full screen. Hide the keyboard. Position the first words you want to hear near the top. Tap the round reader icon. Drag it to move it.
 - Keep the source open while the app collects and scrolls. Avoid touching the page during collection. **Cancel** discards the scan. A swipe already in motion can finish. **Stop & listen** plays only the text already collected. Use it for long or endless feeds.
 - At an apparent end playback starts. If the app can't establish continuity or can only read the open screen, **Listen** plays the portion collected. **Retry** starts again at the current position. Reposition the page first if needed. **Close** clears everything. An unattended partial result clears after two minutes.
-- Drag the player by the title. Use previous, pause/resume, next and the slider to move by paragraph. Change speed with **1× / 1.25× / 1.5× / 2×**. The choice persists. A speed tap takes effect on the next phrase the voice has not already prepared. This can take a few seconds. Pause and resume can still repeat part of a sentence.
+- Drag the player by the title. Use previous, pause/resume, next and the slider to move by paragraph. The player starts at **2×** after installation or upgrade from Player 2. Choose **2× / 2.5× / 3× / 4×**. MITA remembers your choice. Your installed voice may limit the top speed. A speed tap takes effect on the next phrase the voice has not already prepared. This can take a few seconds. Pause and resume can still repeat part of a sentence.
 - Tap **−** to minimize. Tap the icon or speed to expand. The center button works in either size. Tap **×** to stop and clear. Android provides media controls during playback, including while locked where supported. Audio interruptions may pause the reader. Resume manually.
 
 ## What to try on the phone
 
-1. Play a long paragraph. Tap 1.25×, 2× and 1× in quick succession. Listen for forward progress without repeating the sentence. Leave it on 1.5× for a few seconds to check the new pace.
-2. Reopen the same Firefox article. Dismiss any pop-up yourself and tap the reader. Check whether the final paragraph is spoken. If collection stops early, note the message above Listen. If Firefox offers Reader View, it can also help separate an article from page controls.
+1. In Firefox, start at the top of [the same Google Help article](https://support.google.com/android/answer/12623953). Dismiss any pop-up and tap the reader. Check whether it scrolls more than once, passes about 170 words and reads the final instructions without skipping or repeating text. If it stops early, note what it says above **Listen**.
+2. Check that 2× is selected. During a long paragraph, tap 2.5×, 3× and 4×, then return to 2×. Listen for forward progress without the sentence looping.
 
-Start with a long public Chrome article. Check the first and last phrases and watch for duplicated text. Pause, move the slider, change speed, minimize, switch apps, lock and unlock, then close. Repeat the previously successful ChatGPT story. On a feed try **Stop & listen** after two scrolls. Check that **Cancel** leaves no audio and that an app switch during collection never adds another app's text.
+Next, try a long public Chrome article. Check the first and last phrases and watch for duplicated text. Pause, move the slider, change speed, minimize, switch apps, lock and unlock, then close. Repeat the previously successful ChatGPT story. On a feed try **Stop & listen** after two scrolls. Check that **Cancel** leaves no audio and that an app switch during collection never adds another app's text.
 
 Try the same steps on public or synthetic examples in Firefox, Claude, X, Reddit, Facebook or Marketplace, Messenger, Messages, Gmail and Outlook/Hotmail. For private apps use a harmless test message. Report only the app name and what happened. No private text or screen recording is needed.
 

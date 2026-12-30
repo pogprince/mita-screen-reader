@@ -49,6 +49,7 @@ internal class Scan(
         var previousWeb: WebPage? = null
         var moves = 0
         var same = 0
+        var resampled = false
         var firstWords = 0
         var method = "No movement"
         fun result(reason: String, end: Boolean = false): Result {
@@ -64,20 +65,30 @@ internal class Scan(
                 details = sample.frame.details
                 check()
                 val web = sample.frame.web.takeIf { source.packageName == FIREFOX }
+                val prior = lastText
+                val alreadyRead = sample.frame.text == prior ||
+                    (web != null && prior != null && sample.frame.text.isNotBlank() &&
+                        prior.endsWith("\n\n" + sample.frame.text))
+                val rejection = if (alreadyRead) null else probe.accept(sample.frame, retryWeb = web != null)
+                if (web != null && rejection == "No reliable overlap" && !resampled) {
+                    // Firefox can publish a temporary layout twice. Keep the last
+                    // committed page and the movement signal. Do not swipe again.
+                    resampled = true
+                    waitFor(400)
+                    continue
+                }
+                resampled = false
                 val advanced = moved() || web?.movedFrom(previousWeb) == true
                 val checkedBottom = !advanced && web?.backwardOnly == true && web == previousWeb
                 previousWeb = web
-                val prior = lastText
-                val alreadyRead = web != null && prior != null && sample.frame.text.isNotBlank() &&
-                    prior.endsWith("\n\n" + sample.frame.text)
-                if (sample.frame.text == prior || alreadyRead) {
+                if (alreadyRead || (web != null && rejection == "No new text")) {
                     // One accessibility node may span several screens. Never duplicate it.
                     // Require fresh movement for each retry, even if dispatch succeeded.
                     if (sample.move == Move.END || checkedBottom) return result("Possible end · same text", true)
                     if (!advanced) return result("Partial · No new text")
                     if (++same > (if (web == null) 2 else 5)) return result("Partial · same text after scrolling")
                 } else {
-                    probe.accept(sample.frame)?.let { return result("Partial · $it") }
+                    rejection?.let { return result("Partial · $it") }
                     committed(probe.text)
                     if (probe.pages == 1) firstWords = countWords(probe.text)
                     same = 0

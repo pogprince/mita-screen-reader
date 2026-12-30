@@ -93,8 +93,9 @@ internal class Probe(private val source: Source) {
         priorWeb = null
     }
 
-    // A non-null reason terminates the scan without committing the rejected frame.
-    fun accept(frame: Frame): String? {
+    // Never commit a rejected frame. The scanner may re-sample an unsettled
+    // web view or verify movement through an already collected paragraph.
+    fun accept(frame: Frame, retryWeb: Boolean = false): String? {
         fun stop(reason: String): String {
             finished = true
             return reason
@@ -107,9 +108,13 @@ internal class Probe(private val source: Source) {
         val header = web?.pinned(priorWeb, true).orEmpty()
         val footer = web?.pinned(priorWeb, false).orEmpty()
         val incoming = frame.text.removePrefix(header).removeSuffix(footer)
-        val addition = if (pages == 0) incoming else
-            continuation(last.removeSuffix(footer), incoming) ?: return stop("No reliable overlap")
-        if (addition.isBlank()) return stop("No new text")
+        val previous = last.removeSuffix(footer)
+        val addition = if (pages == 0) incoming else continuation(previous, incoming)
+            ?: if (web != null && priorWeb != null) firefoxContinuation(previous, incoming) else null
+        if (addition.isNullOrBlank()) {
+            val reason = if (addition == null) "No reliable overlap" else "No new text"
+            return if (web != null && retryWeb) reason else stop(reason)
+        }
         val base = if (last.endsWith(footer)) text.removeSuffix(footer) else text
         if (base.length + addition.length > MAX_CHARS) return stop("Text limit")
         if (pages == 0) uncertain = frame.uncertainStart

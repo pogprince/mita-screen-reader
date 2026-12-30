@@ -52,6 +52,9 @@ class InterfaceTest {
         panel.playback(PlayerState(0, 10, true, 2f))
         panel.playback(PlayerState(2, 10, true, 2f))
         assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
+        val rates = views(root).filterIsInstance<TextView>().filter { it.text.toString() in speeds.map { it.label() } }
+        assertEquals(listOf("2×", "2.5×", "3×", "4×"), rates.map { it.text.toString() })
+        assertEquals("2×", rates.single { it.isSelected }.text.toString())
         tap("Collapse")
         assertTrue(views(root).none { it is SeekBar })
         tap("Expand player")
