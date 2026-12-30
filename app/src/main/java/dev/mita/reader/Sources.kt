@@ -2,7 +2,9 @@ package dev.mita.reader
 
 internal const val PREFS = "reader"
 internal const val ENABLED = "across_apps"
-internal const val SPEED = "speed"
+// Older builds saved the absolute engine rate under "speed". A saved 2 would
+// otherwise become the new maximum on upgrade.
+internal const val SPEED = "relative_speed"
 
 internal val browsers = setOf("com.android.chrome", "com.sec.android.app.sbrowser",
     "org.mozilla.firefox", "com.chrome.beta", "com.microsoft.emmx", "com.brave.browser")

@@ -91,9 +91,9 @@ internal class SpeechPlayer(
         if (queue.finished) return finish("")
         main.postDelayed(timeout, 180_000)
         if (part == null) return
-        if (part.speed != appliedRate) {
-            if (tts.setSpeechRate(part.speed) != TextToSpeech.SUCCESS) return fail("Speed unavailable")
-            appliedRate = part.speed
+        if (part.engineRate != appliedRate) {
+            if (tts.setSpeechRate(part.engineRate) != TextToSpeech.SUCCESS) return fail("Speed unavailable")
+            appliedRate = part.engineRate
         }
         if (tts.speak(part.text, TextToSpeech.QUEUE_ADD, null, part.id) != TextToSpeech.SUCCESS) {
             fail("Voice unavailable")

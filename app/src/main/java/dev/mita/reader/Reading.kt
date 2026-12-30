@@ -3,8 +3,8 @@ package dev.mita.reader
 import java.text.BreakIterator
 import java.util.Locale
 
-internal const val DEFAULT_SPEED = 2f
-internal val speeds = listOf(DEFAULT_SPEED, 2.5f, 3f, 4f)
+internal const val DEFAULT_SPEED = 1f
+internal val speeds = listOf(DEFAULT_SPEED, 1.25f, 1.5f, 2f)
 internal fun Float.label() = toString().removeSuffix(".0") + "×"
 
 internal data class PlayerState(val index: Int, val total: Int, val playing: Boolean, val speed: Float)

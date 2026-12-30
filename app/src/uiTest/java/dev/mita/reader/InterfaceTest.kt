@@ -49,12 +49,12 @@ class InterfaceTest {
         assertFalse(clicked)
         val playback = Robolectric.buildService(PlaybackService::class.java).create().get()
         panel.attachPlayer(playback) { clicked = true }
-        panel.playback(PlayerState(0, 10, true, 2f))
-        panel.playback(PlayerState(2, 10, true, 2f))
+        panel.playback(PlayerState(0, 10, true, 1f))
+        panel.playback(PlayerState(2, 10, true, 1f))
         assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
         val rates = views(root).filterIsInstance<TextView>().filter { it.text.toString() in speeds.map { it.label() } }
-        assertEquals(listOf("2×", "2.5×", "3×", "4×"), rates.map { it.text.toString() })
-        assertEquals("2×", rates.single { it.isSelected }.text.toString())
+        assertEquals(listOf("1×", "1.25×", "1.5×", "2×"), rates.map { it.text.toString() })
+        assertEquals("1×", rates.single { it.isSelected }.text.toString())
         tap("Collapse")
         assertTrue(views(root).none { it is SeekBar })
         tap("Expand player")
@@ -64,20 +64,38 @@ class InterfaceTest {
         panel.remove()
     }
 
+    @Test fun upgradeStartsAtOneThenRemembersNewMaximum() {
+        val service = Robolectric.buildService(PlaybackService::class.java).create().get()
+        val prefs = service.getSharedPreferences(PREFS, 0)
+        prefs.edit().putFloat("speed", 2f).putBoolean(ENABLED, true).apply()
+        val states = mutableListOf<PlayerState>()
+        try {
+            service.begin("Example", { states.add(it) }, { fail(it) })
+            assertEquals(1f, states.last().speed)
+            assertTrue(prefs.getBoolean(ENABLED, false))
+            service.rate(2f)
+            service.release()
+            service.begin("Next example", { states.add(it) }, { fail(it) })
+            assertEquals(2f, states.last().speed)
+        } finally {
+            service.release()
+        }
+    }
+
     @Test fun serviceTransportAndRememberedSpeed() {
         val service = Robolectric.buildService(PlaybackService::class.java).create().get()
         val states = mutableListOf<PlayerState>()
         service.begin("First\n\nSecond\n\nThird", { states.add(it) }, { fail(it) })
         try {
-            assertEquals(PlayerState(0, 3, true, 2f), states.last())
+            assertEquals(PlayerState(0, 3, true, 1f), states.last())
             service.play(false)
             service.step(1)
-            service.rate(3f)
-            assertEquals(PlayerState(1, 3, false, 3f), states.last())
+            service.rate(1.5f)
+            assertEquals(PlayerState(1, 3, false, 1.5f), states.last())
             service.seek(2)
             service.play(true)
-            assertEquals(PlayerState(2, 3, true, 3f), states.last())
-            assertEquals(3f, service.getSharedPreferences(PREFS, 0).getFloat(SPEED, 2f))
+            assertEquals(PlayerState(2, 3, true, 1.5f), states.last())
+            assertEquals(1.5f, service.getSharedPreferences(PREFS, 0).getFloat(SPEED, 0f))
         } finally {
             service.release()
         }

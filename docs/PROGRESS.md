@@ -122,3 +122,20 @@ Player 2 stopped on the Galaxy S23 Ultra in Firefox after one scroll at about 17
 - The 170-word test spans four simulated views with changing headings, an inline link and a clipped word. It expects exactly 290 words in order after three moves. Other cases cover an ambiguous anchor, toolbar height, stationary content, delayed updates and genuine gaps. A passing fixture cannot establish that Firefox exposes enough text on the actual page.
 - Next device check is the same page in ordinary Firefox, starting at the top. Confirm it scrolls past one move, reads the final instructions once and starts at 2×. If it fails again, note any short stop message. Compare Firefox Reader View if available. Remaining risks include pages without shared text, ambiguous repeated controls and late browser reflows.
 - Verification completed with the offline Android 15 simulation suite, assembly and lint. 60 tests passed with zero skipped, including 12 Firefox tests and 3 Android framework simulations. Lint found no issues. Confirmed APK alignment, v2 signature, same signer as Player 2, and only the two existing foreground service permissions. MITA-Reader-Player-3.apk SHA-256 `8c0cecce458bde4363f27bef60c52bc43ee4c6048898fbf3b65bb376f6a9234f`. No physical Firefox verification yet.
+
+## Player 4 — relative listening speeds (version code 8)
+
+The owner reported the Player 3 Firefox retest worked on the Galaxy S23 Ultra. This resolves the reported one-scroll failure for that check. Other Firefox pages remain unverified. No extraction or scrolling changes in Player 4.
+
+The owner found Player 3's default too fast and requested 1× at the original 1.5× pace and 2× at the original 3× pace. Keep the four V0.1 labels. The UI, notification, media session and preferences all use relative speeds. SpeechQueue applies the 1.5 factor once per new phrase. Existing queued phrases keep their rate. On-device voice timing may differ from the requested rate.
+
+| Button | Android speech rate |
+| --- | --- |
+| 1× (default) | 1.5 |
+| 1.25× | 1.875 |
+| 1.5× | 2.25 |
+| 2× | 3.0 |
+
+Use a separate relative_speed key so the old absolute speed of 2 cannot be mistaken for the new maximum. Upgrades start at 1× and subsequent selections persist. Cross-app permission preferences are unchanged. Test on the S23 Ultra for a comfortable default, forward progress across taps and a remembered choice on the next reading.
+
+Verified with offline Gradle assembly, lint and 62 passing tests, zero skipped. The tests include all four requested engine rates, rapid changes, the Android 15 player labels and an upgrade from the legacy saved 2× with subsequent relative speed persistence. Lint found no issues. Verified APK alignment, v2 signature, same certificate as Player 3 and unchanged permissions. MITA-Reader-Player-4.apk SHA-256 `45926e1be2c33da1b0b53d94a23bc4583cbbb33b647ebad7c26fb725923c1430`. Actual audio on the phone remains to be checked.

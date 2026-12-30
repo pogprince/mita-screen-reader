@@ -1,10 +1,10 @@
-# MITA Reader · Player 3
+# MITA Reader · Player 4
 
-An offline Android reader for accessible on-screen text. Designed for a Samsung Galaxy S23 Ultra on Android 13 or newer. ChatGPT's long-story test passed on the owner's phone in M0.3. The new controls and other apps need phone testing.
+An offline Android reader for accessible on-screen text. Designed for a Samsung Galaxy S23 Ultra on Android 13 or newer. ChatGPT's long-story test passed on the owner's phone in M0.3. The owner also reported success with the Firefox article in Player 3. Other pages, apps and voices may behave differently.
 
 ## Update or install
 
-1. If upgrading, turn MITA Reader off under **Settings → Accessibility → Installed apps**. Download **MITA-Reader-Player-3.apk**. In **My Files → Downloads** tap the file and choose **Update** or **Install**, then **Open**. This is a personal debug build. Grant installation permission only to a trusted download source and revoke it afterwards.
+1. If upgrading, turn MITA Reader off under **Settings → Accessibility → Installed apps**. Download **MITA-Reader-Player-4.apk**. In **My Files → Downloads** tap the file and choose **Update** or **Install**, then **Open**. This is a personal debug build. Grant installation permission only to a trusted download source and revoke it afterwards.
 2. In MITA Reader switch on **Read across apps** for browsers, social apps, texts and email. Leave it off for ChatGPT only. There is no list to configure.
 3. Tap **Open accessibility settings → Installed apps → MITA Reader**. Read Android's warning and turn the reader on. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If device policy blocks installation or access, stop and report the message.
 4. To disable the bubble, switch MITA Reader off in Accessibility. To change your preferred speech engine, search Settings for **Text-to-speech**. Install an offline English voice and verify **Play** with Wi-Fi and mobile data off.
@@ -14,13 +14,13 @@ An offline Android reader for accessible on-screen text. Designed for a Samsung 
 - Open an article or conversation full screen. Hide the keyboard. Position the first words you want to hear near the top. Tap the round reader icon. Drag it to move it.
 - Keep the source open while the app collects and scrolls. Avoid touching the page during collection. **Cancel** discards the scan. A swipe already in motion can finish. **Stop & listen** plays only the text already collected. Use it for long or endless feeds.
 - At an apparent end playback starts. If the app can't establish continuity or can only read the open screen, **Listen** plays the portion collected. **Retry** starts again at the current position. Reposition the page first if needed. **Close** clears everything. An unattended partial result clears after two minutes.
-- Drag the player by the title. Use previous, pause/resume, next and the slider to move by paragraph. The player starts at **2×** after installation or upgrade from Player 2. Choose **2× / 2.5× / 3× / 4×**. MITA remembers your choice. Your installed voice may limit the top speed. A speed tap takes effect on the next phrase the voice has not already prepared. This can take a few seconds. Pause and resume can still repeat part of a sentence.
+- Drag the player by the title. Use previous, pause/resume, next and the slider to move by paragraph. The player starts at **1×** after installation or upgrade from Player 3. Choose **1× / 1.25× / 1.5× / 2×**. The new 1× uses the old 1.5× pace. The new 2× uses the old 3× pace. MITA remembers your choice. Your installed voice may limit the top speed. A speed tap takes effect on the next phrase the voice has not already prepared. This can take a few seconds. Pause and resume can still repeat part of a sentence.
 - Tap **−** to minimize. Tap the icon or speed to expand. The center button works in either size. Tap **×** to stop and clear. Android provides media controls during playback, including while locked where supported. Audio interruptions may pause the reader. Resume manually.
 
 ## What to try on the phone
 
-1. In Firefox, start at the top of [the same Google Help article](https://support.google.com/android/answer/12623953). Dismiss any pop-up and tap the reader. Check whether it scrolls more than once, passes about 170 words and reads the final instructions without skipping or repeating text. If it stops early, note what it says above **Listen**.
-2. Check that 2× is selected. During a long paragraph, tap 2.5×, 3× and 4×, then return to 2×. Listen for forward progress without the sentence looping.
+1. Start a long reading and check that **1×** is selected. Listen for a gentler pace than Player 3's default. Try 1.25×, 1.5× and 2×, then return to 1×. Speech should keep moving forward. MITA should remember your last choice on the next reading.
+2. For a Firefox check, start at the top of [the Google Help article](https://support.google.com/android/answer/12623953). Check that it still reads through the final instructions without skipping or repeating text.
 
 Next, try a long public Chrome article. Check the first and last phrases and watch for duplicated text. Pause, move the slider, change speed, minimize, switch apps, lock and unlock, then close. Repeat the previously successful ChatGPT story. On a feed try **Stop & listen** after two scrolls. Check that **Cancel** leaves no audio and that an app switch during collection never adds another app's text.
 

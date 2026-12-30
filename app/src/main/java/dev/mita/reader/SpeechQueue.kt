@@ -1,8 +1,12 @@
 package dev.mita.reader
 
+// Player state and preferences use multiples of MITA's normal listening pace.
+// Convert once when preparing a phrase for the Android speech engine.
+private const val BASE_SPEECH_RATE = 1.5f
+
 internal class SpeechQueue(private val reading: Reading) {
     internal class Part(val id: String, val token: Int, val paragraph: Int,
-                        val start: Int, val text: String, val speed: Float)
+                        val start: Int, val text: String, val engineRate: Float)
 
     private var paragraph = 0
     private var cursor = 0
@@ -49,7 +53,7 @@ internal class SpeechQueue(private val reading: Reading) {
         val start = cursor
         cursor = chunkEnd(text, start, minOf(engineLimit, 76))
         val part = Part((++sequence).toString(), reading.generation, paragraph, start,
-            text.substring(start, cursor), reading.state.speed)
+            text.substring(start, cursor), reading.state.speed * BASE_SPEECH_RATE)
         pending.addLast(part)
         if (cursor == text.length) {
             paragraph++

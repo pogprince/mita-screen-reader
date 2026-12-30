@@ -11,8 +11,8 @@ android {
         applicationId 'dev.mita.reader'
         minSdk 33
         targetSdk 35
-        versionCode 7
-        versionName '0.1-player.3'
+        versionCode 8
+        versionName '0.1-player.4'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

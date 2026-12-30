@@ -4,11 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReadingTest {
-    private val reading = Reading("First line. Next phrase.\n\nSecond\n\nLast", 2f)
+    private val reading = Reading("First line. Next phrase.\n\nSecond\n\nLast", 1f)
 
-    @Test fun upgradesOldSpeedsToTwoAndRemembersNewChoices() {
-        assertEquals(listOf("2×", "2.5×", "3×", "4×"), speeds.map { it.label() })
-        for (old in listOf(1f, 1.25f, 1.5f, 2f)) assertEquals(2f, Reading("One", old).state.speed)
+    @Test fun remembersRelativeSpeedsAndDefaultsToOne() {
+        assertEquals(listOf("1×", "1.25×", "1.5×", "2×"), speeds.map { it.label() })
+        assertEquals(1f, DEFAULT_SPEED)
         for (value in speeds) assertEquals(value, Reading("One", value).state.speed)
     }
 
@@ -16,11 +16,11 @@ class ReadingTest {
         reading.entered(0, 0, 18)
         reading.change(playing = false)
         assertEquals(12, reading.resumeOffset())
-        reading.change(speed = 3f)
+        reading.change(speed = 1.5f)
         assertFalse(reading.state.playing)
         assertEquals(12, reading.resumeOffset())
         reading.change(playing = true)
-        assertEquals(3f, reading.state.speed)
+        assertEquals(1.5f, reading.state.speed)
     }
 
     @Test fun oldCallbacksCannotUndoSeek() {
@@ -35,9 +35,9 @@ class ReadingTest {
 
     @Test fun clampsTargetsAndRejectsUnknownSpeeds() {
         reading.change(target = 100, speed = 5f)
-        assertEquals(PlayerState(2, 3, true, 2f), reading.state)
+        assertEquals(PlayerState(2, 3, true, 1f), reading.state)
         reading.change(target = -5)
         assertEquals(0, reading.state.index)
-        assertEquals(2f, Reading("One", Float.NaN).state.speed)
+        assertEquals(1f, Reading("One", Float.NaN).state.speed)
     }
 }

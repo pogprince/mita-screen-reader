@@ -5,8 +5,16 @@ import org.junit.Test
 
 class SpeechQueueTest {
     private val reply = (1..120).joinToString(" ") { "Word$it" }
-    private val reading = Reading(reply, 2f)
+    private val reading = Reading(reply, 1f)
     private val queue = SpeechQueue(reading)
+
+    @Test fun eachPresetUsesTheNewBaselineExactlyOnce() {
+        val expected = listOf(1.5f, 1.875f, 2.25f, 3f)
+        val rates = speeds.map { speed ->
+            SpeechQueue(Reading(reply, speed)).next(4000)!!.engineRate
+        }
+        assertEquals(expected, rates)
+    }
 
     @Test fun continuousRateTapsKeepAdvancingEvenWithoutWordCallbacks() {
         val spoken = StringBuilder()
@@ -15,7 +23,7 @@ class SpeechQueueTest {
             val part = requireNotNull(queue.next(4000))
             assertTrue(queue.mark(part.id, 0))
             assertEquals(spoken.length, part.start)
-            assertEquals(reading.state.speed, part.speed)
+            assertEquals(reading.state.speed * 1.5f, part.engineRate)
             repeat(17) {
                 reading.change(speed = speeds[++taps % speeds.size])
                 assertTrue(queue.contains(part.id))
@@ -34,38 +42,38 @@ class SpeechQueueTest {
     @Test fun newestRateWinsAtNextSubmissionAndPrefetchNeverReplays() {
         val part = queue.next(4000)!!
         queue.mark(part.id, 10)
-        reading.change(speed = 2.5f)
-        reading.change(speed = 4f)
+        reading.change(speed = 1.25f)
+        reading.change(speed = 2f)
         assertFalse(queue.nearEnd())
         queue.mark(part.id, part.text.length - 5)
         val ahead = queue.next(4000)!!
-        assertEquals(4f, ahead.speed)
+        assertEquals(3f, ahead.engineRate)
         assertEquals(part.text.length, ahead.start)
-        reading.change(speed = 3f)
+        reading.change(speed = 1.5f)
         assertNull(queue.next(4000))
         assertTrue(queue.complete(part.id))
         assertFalse(queue.mark(part.id, 1))
         assertTrue(queue.mark(ahead.id, 0))
         assertTrue(queue.complete(ahead.id))
         val next = queue.next(4000)!!
-        assertEquals(3f, next.speed)
+        assertEquals(2.25f, next.engineRate)
         assertEquals(part.text.length + ahead.text.length, next.start)
     }
 
     @Test fun pauseAndSeekInvalidateOldPartsAndApplyNewSpeedOnResume() {
-        val document = Reading("First paragraph\n\nSecond paragraph", 2f)
+        val document = Reading("First paragraph\n\nSecond paragraph", 1f)
         val parts = SpeechQueue(document)
         val first = parts.next(4000)!!
         document.change(playing = false, target = 1)
         parts.reset()
-        document.change(speed = 3f)
+        document.change(speed = 1.5f)
         assertNull(parts.next(4000))
         document.change(playing = true)
         parts.reset()
         val next = parts.next(4000)!!
         assertFalse(parts.complete(first.id))
         assertEquals("Second paragraph", next.text)
-        assertEquals(3f, next.speed)
+        assertEquals(2.25f, next.engineRate)
         assertTrue(parts.complete(next.id))
         assertTrue(parts.finished)
     }
