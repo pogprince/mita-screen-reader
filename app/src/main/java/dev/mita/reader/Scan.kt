@@ -1,6 +1,6 @@
 package dev.mita.reader
 
-internal data class Result(val summary: String, val text: String)
+internal data class Result(val summary: String, val text: String, val reachedEnd: Boolean = false)
 
 internal enum class Move(val label: String) {
     GRANULAR("Short scroll"), SWIPE("Short swipe"), END("Possible end"), NONE("No scroll area")
@@ -14,7 +14,8 @@ internal class Scan(
     private val read: (() -> Unit) -> Sample,
     private val clock: () -> Long,
     private val waitFor: (Long) -> Unit = Thread::sleep,
-    private val moved: () -> Boolean = { false }
+    private val moved: () -> Boolean = { false },
+    private val committed: (String) -> Unit = {}
 ) {
     private val deadline = clock() + 180_000
 
@@ -48,12 +49,12 @@ internal class Scan(
         var same = 0
         var firstWords = 0
         var method = "No movement"
-        fun result(reason: String): Result {
+        fun result(reason: String, end: Boolean = false): Result {
             val start = if (probe.uncertain) "\nCheck clipped start" else ""
             val words = countWords(probe.text)
             val stations = stationReport(probe.text)?.let { "\n$it" }.orEmpty()
             val summary = "$reason$stations\n$firstWords → $words words · ${probe.pages} views"
-            return Result("$summary\n$method × $moves$start\n$details", probe.text)
+            return Result("$summary\n$method × $moves$start\n$details", probe.text, end)
         }
         try {
             while (true) {
@@ -64,11 +65,12 @@ internal class Scan(
                 if (sample.frame.text == lastText) {
                     // One accessibility node may span several screens. Never duplicate it.
                     // Require fresh movement for each retry, even if dispatch succeeded.
-                    if (sample.move == Move.END) return result("Possible end · same text")
+                    if (sample.move == Move.END) return result("Possible end · same text", true)
                     if (!advanced) return result("Partial · No new text")
                     if (++same > 2) return result("Partial · same text after scrolling")
                 } else {
                     probe.accept(sample.frame)?.let { return result("Partial · $it") }
+                    committed(probe.text)
                     if (probe.pages == 1) firstWords = countWords(probe.text)
                     same = 0
                     lastText = sample.frame.text
@@ -76,7 +78,7 @@ internal class Scan(
                 progress(moves)
                 when (sample.move) {
                     Move.NONE -> return result("Partial · viewport only")
-                    Move.END -> return result("Possible end · verify")
+                    Move.END -> return result("Possible end · verify", true)
                     else -> method = sample.move.label
                 }
                 if (moves >= MAX_MOVES) return result("Partial · scroll limit")

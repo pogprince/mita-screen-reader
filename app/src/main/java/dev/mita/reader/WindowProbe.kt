@@ -19,14 +19,16 @@ import android.view.accessibility.AccessibilityWindowInfo as Window
 internal class Halt(val reason: String) : Exception()
 
 private fun Node.bounds() = Rect().also { getBoundsInScreen(it) }
-private fun Node.blocked() = packageName?.toString() != CHATGPT || isPassword ||
+private fun Node.blocked(source: Source) = packageName?.toString() != source.packageName || isPassword ||
     isEditable || isTextEntryKey || className?.toString()?.endsWith("EditText") == true ||
     (Build.VERSION.SDK_INT >= 34 && isAccessibilityDataSensitive)
 
 internal class WindowProbe(
     private val service: AccessibilityService,
-    private val signal: ScrollSignal
+    private val signal: ScrollSignal,
+    private val acrossApps: Boolean = false
 ) {
+    private var approved: Source? = null
     private val power = service.getSystemService(PowerManager::class.java)
     private val lock = service.getSystemService(KeyguardManager::class.java)
 
@@ -35,16 +37,33 @@ internal class WindowProbe(
         val windows = service.windows
         if (windows.any { it.type == Window.TYPE_INPUT_METHOD }) throw Halt("Hide keyboard and retry")
         return windows.singleOrNull { it.type == Window.TYPE_APPLICATION && it.isActive &&
-            it.isFocused && !it.isInPictureInPictureMode } ?: throw Halt("Use ChatGPT full screen")
+            it.isFocused && !it.isInPictureInPictureMode } ?: throw Halt("Use one app full screen")
     }
 
     fun identify(): Source {
         val window = foreground()
         val root = window.root ?: throw Halt("Window unavailable")
-        if (root.packageName?.toString() != CHATGPT || root.windowId != window.id) {
-            throw Halt("Open ChatGPT first")
+        val id = root.packageName?.toString()
+        if (id == null || root.windowId != window.id) throw Halt("Window unavailable")
+        val source = Source(window.id, id)
+        approved?.let {
+            if (it != source) throw Halt("Window changed")
+            return it
         }
-        return Source(window.id, CHATGPT)
+        if (!acrossApps && id != CHATGPT) throw Halt("Turn on Read across apps in MITA Reader")
+        if (!eligible(id, acrossApps)) throw Halt("Open a reading app")
+        if (id != CHATGPT) {
+            val pm = service.packageManager
+            val launch = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(id)
+            val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME).setPackage(id)
+            if (pm.resolveActivity(launch, 0) == null || pm.resolveActivity(home, 0) != null) {
+                throw Halt("Open a reading app")
+            }
+        }
+        approved = source
+        return source
     }
 
     private class Entry(val node: Node, val rect: Rect, val parent: Entry?)
@@ -67,14 +86,18 @@ internal class WindowProbe(
         val window = foreground()
         if (source.window != window.id) throw Halt("Window changed")
         val root = window.root ?: throw Halt("Source unavailable")
-        if (root.windowId != source.window || root.blocked()) throw Halt("Source unavailable")
+        if (root.windowId != source.window || root.blocked(source)) throw Halt("Source unavailable")
         val screen = root.bounds()
         val entries = mutableListOf<Entry>()
+        val excludedParents = mutableSetOf<Entry>()
         var seen = 0
         fun walk(node: Node, parent: Entry?, depth: Int) {
             check()
             if (++seen > 1200 || depth > 60) throw Halt("Tree limit")
-            if (node.windowId != source.window || node.blocked()) return
+            if (node.windowId != source.window || node.blocked(source)) {
+                generateSequence(parent) { it.parent }.forEach { excludedParents.add(it) }
+                return
+            }
             val rect = node.bounds()
             val entry = Entry(node, rect, parent)
             if (node.isVisibleToUser && Rect.intersects(screen, rect)) entries.add(entry)
@@ -84,11 +107,16 @@ internal class WindowProbe(
         }
         walk(root, null, 0)
         // Ignore small carousels, horizontally scrolling code and other nested controls.
+        val browser = source.packageName in browsers
         val content = entries.filter {
-            (it.node.isScrollable || it.node.action() != null) &&
+            val web = it.node.className?.toString() == "android.webkit.WebView"
+            (if (browser) web else
+                it.node.isScrollable || it.node.action() != null) &&
                 it.rect.width() >= screen.width() * 0.6 && it.rect.height() >= screen.height() * 0.3 &&
                 it.node.className?.toString() != "android.widget.HorizontalScrollView"
         }.maxByOrNull { it.rect.width().toLong() * it.rect.height() }
+        // Do not fall back to the entire browser (tabs, account or address bar).
+        if (browser && content == null) throw Halt("Open an article in a browser tab")
         val area = Rect(screen)
         if (content != null && !area.intersect(content.rect)) throw Halt("No viewport")
         val blocks = mutableListOf<TextBlock>()
@@ -123,14 +151,20 @@ internal class WindowProbe(
         for (item in candidates.asReversed()) {
             check()
             val n = item.node
-            val raw = n.text?.toString()?.takeIf { it.isNotBlank() } ?: continue
+            if (item in excludedParents) continue
+            val raw = n.text?.toString()?.takeIf { it.isNotBlank() }
+                ?: n.contentDescription?.toString()?.takeIf {
+                    source.packageName != CHATGPT && n.childCount == 0 && it.length >= 40 &&
+                        !n.className.toString().contains("Image")
+                } ?: continue
+            if (masked(raw)) continue
             textNodes++
             if (raw.length > MAX_CHARS) throw Halt("Text node limit")
-            if (n.isClickable && raw.length < 35 && !n.isHeading) continue
+            if (source.packageName == CHATGPT && n.isClickable && raw.length < 35 && !n.isHeading) continue
             if (childValues[item]?.any { it in raw } == true) continue
             val atEdge = item.rect.top <= area.top + 2 || item.rect.bottom >= area.bottom - 2
-            val range = if (atEdge || item.rect.height() >= area.height() / 2 || raw.length > 500) {
-                visibleRange(n, raw, area)
+            val range = if (n.text != null && (atEdge || item.rect.height() >= area.height() / 2 || raw.length > 500)) {
+                visibleRange(n, raw, area, source)
             } else null
             if (range != null) located++
             val value = clean(range ?: raw)
@@ -155,11 +189,11 @@ internal class WindowProbe(
         val frame = Frame(source, ordered.joinToString("\n\n") { it.value }, details,
             ordered.firstOrNull()?.uncertain == true)
         val node = content?.node ?: return Sample(frame, Move.NONE)
-        if (action == null) return Sample(frame, Move.END)
+        if (action == null) return Sample(frame, if (node.isScrollable) Move.END else Move.NONE)
         val precise = Build.VERSION.SDK_INT >= 35 && node.isGranularScrollingSupported
         return Sample(frame, if (precise) Move.GRANULAR else Move.SWIPE) {
             check()
-            if (identify() != source || !node.refresh() || node.blocked() ||
+            if (identify() != source || !node.refresh() || node.blocked(source) ||
                 !node.isVisibleToUser || node.action() != action || node.bounds() != content.rect) {
                 throw Halt("Scroller changed")
             }
@@ -175,14 +209,14 @@ internal class WindowProbe(
         }
     }
 
-    private fun visibleRange(n: Node, raw: String, area: Rect): String? {
+    private fun visibleRange(n: Node, raw: String, area: Rect, source: Source): String? {
         val key = Node.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
         if (key !in n.availableExtraData || raw.length > 5000) return null
         val args = Bundle().apply {
             putInt(Node.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0)
             putInt(Node.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, raw.length)
         }
-        if (!n.refreshWithExtraData(key, args) || n.blocked() || n.text?.toString() != raw) {
+        if (!n.refreshWithExtraData(key, args) || n.blocked(source) || n.text?.toString() != raw) {
             throw Halt("Text changed during scan")
         }
         // The framework can return a Parcelable[] containing nulls, even on Android 13.

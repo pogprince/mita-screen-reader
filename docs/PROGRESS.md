@@ -72,3 +72,10 @@ The owner confirmed on the S23 Ultra that M0.3 scrolled all the way down and rea
 - Next: compare the same story for rhythm, pauses, voice character, locked playback and correct ending. Ask whether unnaturalness is in the timing or in the voice itself. If delivery remains robotic, compare the preferred Samsung/Google offline engines on the device. Do not assume a different default voice exists or that a cloud service is acceptable.
 
 Offline Gradle assembly and lint succeeded. 34 unit tests passed with no failures or skips, including dialogue, abbreviations, long replies, page joins and voice ranking. No phone listening test yet for M0.4. Signed and aligned APK, same signer as M0.3, SHA-256 `c0591ad40cadaf4bee49affb15a3876b95625ad92fcf0dad53c10cecdce75614`.
+
+## Player build 1 — extraction integration
+
+The owner confirmed the M0 proof and prioritized controls and broad app support. Defer voice engine replacement. One switch enables reading across regular launchable apps, including social feeds, messaging, browsers and mail. Default to ChatGPT. Only look up the current package after activation. Do not inventory or store installed apps. Keep each scan tied to a single app/window. Block system surfaces and launchers. Known browsers must expose a large WebView. Do not collect address bars as fallback. Skip masked strings, editable and sensitive subtrees and aggregated parent text around excluded fields. User-opened public content is the test target. Same-window navigation and app-specific semantics still need device tests.
+
+Scan now exposes immutable committed text after each accepted sample for Stop & listen, and a separate end signal for automatic playback. Existing overlap rejection, interruption, bounds and gesture checks remain. M1 work is partial: no general guarantee of complete direct extraction, clipping, structured roles or visual coverage.
+Unit tests: 38 passed, including source changes, opt-in, partial snapshot and end detection.

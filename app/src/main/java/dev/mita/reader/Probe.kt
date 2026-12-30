@@ -97,7 +97,7 @@ internal class Probe(private val source: Source) {
             return reason
         }
         if (finished) return "Stopped"
-        if (frame.source != source || source.packageName != CHATGPT) return stop("Source changed")
+        if (frame.source != source || !eligible(source.packageName, true)) return stop("Source changed")
         if (frame.text.isBlank()) return stop("No eligible text")
         if (pages > MAX_MOVES || frame.text.length > MAX_CHARS) return stop("Safety limit")
         val addition = if (pages == 0) frame.text else
