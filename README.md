@@ -1,10 +1,16 @@
-# MITA Reader · M0 phone test
+# MITA Reader · M0.2 phone test
 
-A local Android experiment for a Samsung Galaxy S23 Ultra running Android 13 or later. This build tests the official ChatGPT Android app. The physical test is pending. Please use only a public sample answer.
+A local Android experiment for a Samsung Galaxy S23 Ultra running Android 13 or later. This build tests the official ChatGPT Android app. On the first build speech continued during screen lock, but collection appeared to stop after about one scroll. This update needs a new extraction test. Please use only a public sample answer.
+
+## Updating from the first test
+
+Turn off MITA Reader under Accessibility → Installed apps. Open **MITA-Reader-M0.2.apk**, tap **Update**, then re-enable the service. This version adds the Android accessibility capability to perform gestures. During Scan it can swipe up a short distance inside ChatGPT when precise scroll amounts are unavailable. Keep your hands off the screen until the scan ends unless you want to cancel. An in-flight swipe can finish after cancellation.
+
+Before tapping Listen, note the first three lines of the result. They give the stop reason, words and views saved, and movement method and count. Check whether speech reaches the final numbered paragraph. The full player and skip controls are still deferred.
 
 ## Install and enable
 
-1. Open **MITA-Reader-M0.apk** on the phone, tap **Install**, then **Open**. This is a personal debug build. Only grant the download app permission to install unknown apps if you trust the file. Revoke that permission afterwards. If security policy blocks installation, stop and report the message.
+1. Open **MITA-Reader-M0.2.apk** on the phone, tap **Install**, then **Open**. This is a personal debug build. Only grant the download app permission to install unknown apps if you trust the file. Revoke that permission afterwards. If security policy blocks installation, stop and report the message.
 2. In Settings, search for **Text-to-speech**. Check that the preferred Samsung or Google engine has an English voice downloaded. The engine's settings usually have **Install voice data**. Test the voice with Wi-Fi and mobile data off.
 3. In MITA Reader tap **Open accessibility settings** → **Installed apps** → **MITA Reader**. Read Android's warning before enabling. This powerful permission allows inspecting app windows and performing accessibility actions. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If unavailable, stop and report what the phone says.
 4. A fixed **Scan** button should appear at the right. To remove it, turn off MITA Reader in the same Accessibility menu. Disable it after testing. Uninstalling also removes it.
@@ -31,7 +37,7 @@ In a fresh chat, ask for this public fixture while online.
 
 No internet, storage, microphone, screenshot, clipboard or separate overlay permission. Android supplies the accessibility overlay. MITA does not save or log captured text. Listen passes text to the selected system speech engine with a voice advertised as offline. Use a trusted engine and airplane mode for testing. The button remains visible across apps while enabled. Only tap Scan in the intended ChatGPT conversation.
 
-Android accessibility data can be incomplete, include offscreen lines or omit visual semantics. The service cannot reliably distinguish every protected surface or conversation inside the same app. Avoid sensitive chats. A full-page jump can leave no overlap and stop collection. No OCR or gesture fallback in M0.
+Android accessibility data can be incomplete, include offscreen lines or omit visual semantics. The service cannot reliably distinguish every protected surface or conversation inside the same app. Avoid sensitive chats. A full-page jump can leave no overlap and stop collection. No OCR in M0. The Android gesture fallback is limited to the selected scroller during a scan.
 
 ## Development
 

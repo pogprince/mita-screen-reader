@@ -1,7 +1,13 @@
 package dev.mita.reader
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
+import android.graphics.Path
+import android.graphics.Region
+import android.view.Display
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
@@ -52,8 +58,6 @@ internal class WindowProbe(private val service: AccessibilityService) {
     }
 
     // Retain nodes for one sample only. API 33+ manages node recycling.
-    internal class Sample(val frame: Frame, val scroller: Node?, val action: Int?)
-
     fun sample(source: Source, check: () -> Unit): Sample {
         val window = foreground()
         if (source.window != window.id) throw Halt("Window changed")
@@ -143,8 +147,26 @@ internal class WindowProbe(private val service: AccessibilityService) {
         }
         val details = "$seen nodes · $textNodes text · $markers markers\n$located located · $scroll"
         if (identify() != source) throw Halt("Source changed")
-        return Sample(Frame(source, ordered.joinToString("\n\n") { it.value }, details,
-            ordered.firstOrNull()?.uncertain == true), content?.node, action)
+        val frame = Frame(source, ordered.joinToString("\n\n") { it.value }, details,
+            ordered.firstOrNull()?.uncertain == true)
+        val node = content?.node ?: return Sample(frame, Move.NONE)
+        if (action == null) return Sample(frame, Move.END)
+        val precise = Build.VERSION.SDK_INT >= 35 && node.isGranularScrollingSupported
+        return Sample(frame, if (precise) Move.GRANULAR else Move.SWIPE) {
+            check()
+            if (identify() != source || !node.refresh() || node.blocked() ||
+                !node.isVisibleToUser || node.action() != action || node.bounds() != content.rect) {
+                throw Halt("Scroller changed")
+            }
+            if (precise) {
+                check()
+                node.performAction(action, Bundle().apply {
+                    putFloat(Node.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, 0.45f)
+                })
+            } else {
+                shortSwipe(source, area, check)
+            }
+        }
     }
 
     private fun visibleRange(n: Node, raw: String, area: Rect): String? {
@@ -166,16 +188,50 @@ internal class WindowProbe(private val service: AccessibilityService) {
         }
     }
 
-    fun advance(sample: Sample, check: () -> Unit): Boolean {
-        val scroller = sample.scroller ?: return false
-        val action = sample.action ?: return false
-        if (identify() != sample.frame.source || !scroller.refresh() || scroller.blocked() ||
-            !scroller.isVisibleToUser || scroller.action() != action) throw Halt("Scroller changed")
-        val args = Bundle()
-        if (Build.VERSION.SDK_INT >= 35 && scroller.isGranularScrollingSupported) {
-            args.putFloat(Node.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, 0.65f)
+    // Whole-page actions can skip every shared word. Only swipe inside the
+    // selected scroll area, away from the panel, on the default display.
+    private fun shortSwipe(source: Source, area: Rect, check: () -> Unit): Boolean {
+        val window = foreground()
+        if (window.id != source.window || window.displayId != Display.DEFAULT_DISPLAY ||
+            area.height() < service.resources.displayMetrics.density * 160) {
+            throw Halt("No safe swipe area")
         }
+        val x = area.left + area.width() / 4
+        val bottom = area.top + area.height() * 7 / 10
+        val top = area.top + area.height() * 35 / 100
+        val route = Rect(x - 2, top - 2, x + 2, bottom + 2)
+        val region = Region()
+        window.getRegionInScreen(region)
+        val outside = Region(route)
+        if (outside.op(region, Region.Op.DIFFERENCE)) throw Halt("Window partly covered")
+        for (other in service.windows) {
+            if (other.layer <= window.layer || other.displayId != window.displayId) continue
+            other.getRegionInScreen(region)
+            if (!region.quickReject(route)) throw Halt("Swipe area covered")
+        }
+        val path = Path().apply {
+            moveTo(x.toFloat(), bottom.toFloat())
+            lineTo(x.toFloat(), top.toFloat())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 560))
+            .build()
+        val done = CountDownLatch(1)
+        var completed = false
+        val callback = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription) {
+                completed = true
+                done.countDown()
+            }
+            override fun onCancelled(gestureDescription: GestureDescription) {
+                done.countDown()
+            }
+        }
+        if (identify() != source) throw Halt("Source changed")
         check()
-        return scroller.performAction(action, args)
+        if (!service.dispatchGesture(gesture, callback, null)) return false
+        if (!done.await(2, TimeUnit.SECONDS)) throw Halt("Swipe timed out")
+        if (!completed) throw Halt("Swipe interrupted")
+        return true
     }
 }

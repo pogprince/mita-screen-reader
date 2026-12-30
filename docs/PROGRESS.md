@@ -39,3 +39,15 @@ Implemented the feasibility probe only. Do not open M1 yet. See [the exact phone
 ### Next action — owner test only
 
 Record Android / One UI / ChatGPT / voice versions, stop message and counts, first and last station, gaps/repeats, controls or visual leakage, cancel and app switch behavior, offline and lock results. Do not request private captured text. If only one screen is collected, distinguish missing text, failed positioning, no scroll action and lost overlap before choosing a targeted M0 correction. Repeat the same fixture after each correction. Wait for explicit validation before M1.
+
+## M0.2 — short-scroll retest, version code 2
+
+**Gate remains closed.** The owner tested build 1 on the S23 Ultra. The service ran, the counts appeared and speech continued with the phone locked. The app seemed to scroll about once and speech probably stopped early. Exact stop reason, boundaries, offline state, app-switch behavior and versions are unknown. No claim of full A08 or extraction success. The owner also missed the menu and skip-ahead controls. Keep those in M2/M3 as specified.
+
+Possible causes include a full-page jump losing overlap or repeated old accessibility text. No device evidence yet distinguishes these. M0.2 requests a 45% native action when granular scrolling is supported. Otherwise, on an advertised forward action, use one 35%-height upward swipe over 560 ms. This adds canPerformGestures to the accessibility service. Only attempt it in a checked, visible, unobstructed scroll area on the default display. Wait for callback, re-resolve the window, and never issue another movement on unchanged text. Foreground checks cannot atomically bind a dispatched gesture to a window, so avoid touching the phone or changing apps during a scan. The OS may finish an already dispatched swipe after Cancel.
+
+The scan now tolerates changing diagnostic counts, delays and blank frames (up to nine samples 240 ms apart per step). Retain strict adjacent overlap, partial outcomes and cancellation guards. Report words, committed views, movement method and count separately. The last sample's node counts still aid diagnosis. No captured text is displayed or logged.
+
+- Offline Gradle build and lint passed, no lint issues. 21 JUnit tests passed, including seven simulated scan-loop cases for delayed updates, empty frames, stalls, gaps, wrong window, timeout and cancellation. These cannot validate actual swipe distances, service activation or ChatGPT semantics.
+- APK signature and alignment verified. Same package and signer as build 1. No uses-permission entries. MITA-Reader-M0.2.apk SHA-256 `805846cf984bcd6e88a7634f8ec8f5683238cabdf4ee65143999fd4b5c7a5831`.
+- Next: update and re-enable the service, repeat the public numbered test in README. Record the first three result lines before Listen and the first/last numbers heard. If it still stops early, distinguish a lost overlap, unchanged text, covered swipe path and absent forward action. No M1 until owner validates.

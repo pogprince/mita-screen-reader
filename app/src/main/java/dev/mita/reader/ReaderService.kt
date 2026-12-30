@@ -40,12 +40,14 @@ class ReaderService : AccessibilityService() {
     private fun startScan() {
         val id = ++generation
         fun scanning(count: Int) {
-            panel?.show("Scanning · $count views", "Cancel" to { reset() })
+            panel?.show("Scanning · $count", "Cancel" to { reset() })
         }
         scanning(0)
         task = worker.submit {
             val result = try {
-                Scan(WindowProbe(this)).run { pages ->
+                val window = WindowProbe(this)
+                val source = window.identify()
+                Scan(source, { check -> window.sample(source, check) }, android.os.SystemClock::elapsedRealtime).run { pages ->
                     main.post { if (generation == id) scanning(pages) }
                 }
             } catch (_: InterruptedException) {

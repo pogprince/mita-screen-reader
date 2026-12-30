@@ -1,49 +1,73 @@
 package dev.mita.reader
 
-import android.os.SystemClock
-
 internal data class Result(val summary: String, val text: String)
 
-internal class Scan(private val window: WindowProbe) {
-    private val deadline = SystemClock.elapsedRealtime() + 180_000
+internal enum class Move(val label: String) {
+    GRANULAR("Short scroll"), SWIPE("Short swipe"), END("Possible end"), NONE("No scroll area")
+}
+
+// A snapshot and a one-use action. The closure owns this sample's Android node only.
+internal class Sample(val frame: Frame, val move: Move, val advance: (() -> Boolean)? = null)
+
+internal class Scan(
+    private val source: Source,
+    private val read: (() -> Unit) -> Sample,
+    private val clock: () -> Long,
+    private val waitFor: (Long) -> Unit = Thread::sleep
+) {
+    private val deadline = clock() + 180_000
 
     private fun check() {
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
-        if (SystemClock.elapsedRealtime() >= deadline) throw Halt("Time limit")
+        if (clock() >= deadline) throw Halt("Time limit")
     }
 
-    private fun settled(source: Source): WindowProbe.Sample {
-        var previous: WindowProbe.Sample? = null
-        repeat(4) {
+    // Wait out stale accessibility caches without issuing a second scroll. Tree counts
+    // may fluctuate while the actual text and available scroll action stay unchanged.
+    private fun settled(lastText: String?): Sample {
+        var previous: Sample? = null
+        for (attempt in 0..8) {
             check()
-            val sample = window.sample(source, ::check)
-            if (previous?.frame == sample.frame) return sample
+            val sample = read(::check)
+            if (sample.frame.source != source) throw Halt("Window changed")
+            val stable = previous?.frame?.text == sample.frame.text && previous?.move == sample.move
+            val stale = sample.frame.text == lastText || sample.frame.text.isBlank()
+            if (stable && (!stale || attempt == 8)) return sample
             previous = sample
-            Thread.sleep(220)
+            if (attempt < 8) waitFor(240)
         }
         throw Halt("Screen still changing")
     }
 
     fun run(progress: (Int) -> Unit): Result {
-        val source = window.identify()
         val probe = Probe(source)
         var details = ""
+        var lastText: String? = null
+        var moves = 0
+        var method = "No movement"
         fun result(reason: String): Result {
             val start = if (probe.uncertain) "\nCheck clipped start" else ""
-            return Result("$reason\n${probe.pages} views · ${probe.text.length} chars$start\n$details", probe.text)
+            val words = Regex("""\S+""").findAll(probe.text).count()
+            return Result("$reason\n$words words · ${probe.pages} views\n$method × $moves$start\n$details", probe.text)
         }
         try {
             while (true) {
-                val sample = settled(source)
+                val sample = settled(lastText)
                 details = sample.frame.details
                 check()
                 probe.accept(sample.frame)?.let { return result("Partial · $it") }
+                lastText = sample.frame.text
                 progress(probe.pages)
-                if (sample.scroller == null) return result("Partial · viewport only")
-                if (sample.action == null) return result("Possible end · verify")
-                if (probe.pages > MAX_MOVES) return result("Partial · scroll limit")
-                if (!window.advance(sample, ::check)) return result("Partial · scroll refused")
-                Thread.sleep(550)
+                when (sample.move) {
+                    Move.NONE -> return result("Partial · viewport only")
+                    Move.END -> return result("Possible end · verify")
+                    else -> method = sample.move.label
+                }
+                if (moves >= MAX_MOVES) return result("Partial · scroll limit")
+                check()
+                if (sample.advance?.invoke() != true) return result("Partial · scroll refused")
+                moves++
+                waitFor(350)
             }
         } catch (e: Halt) {
             return result("Partial · ${e.reason}")
