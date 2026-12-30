@@ -11,3 +11,8 @@
 ## Baseline
 
 Started at b978b51 with only README.md. Saved the supplied V0.1 spec unchanged. No device observations yet. API versions are provisional until the phone's Android, One UI, ChatGPT and speech engine versions are known. No attached Android device or KVM in this cloud workspace.
+
+## Android build baseline
+
+- Wrapper 8.11.1 (SHA-256 pinned), Android Gradle plugin 8.9.2, Kotlin 2.1.20, JDK 17, Android 35 and Build Tools 35.0.0. Minimum Android 13 (API 33) matches the launch OS of the S23 Ultra. Native framework views and services, no runtime library beyond Kotlin. JUnit 4.13.2 is test-only.
+- Cloud shell: from /workspace/mita-screen-reader run `source /workspace/scratch/activate` then `./gradlew testDebugUnitTest assembleDebug`. First Android packaging succeeded. Device behavior remains unverified.
