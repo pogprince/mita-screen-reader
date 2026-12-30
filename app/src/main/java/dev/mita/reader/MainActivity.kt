@@ -25,7 +25,7 @@ class MainActivity : Activity() {
             })
         }
         label("MITA Reader", 30f)
-        label("ChatGPT extraction test  ·  M0.3", 20f)
+        label("ChatGPT extraction test  ·  M0.4", 20f)
         label("Android accessibility access lets MITA inspect windows and perform gestures. MITA uses short upward swipes when precise scrolling is unavailable. Scan reads only the active ChatGPT conversation area, starting where you are. This experiment can miss text or include earlier lines. Use a public test answer only.")
         label("Nothing is saved or uploaded by MITA. Listen passes the result to your installed speech engine using an offline English voice. For this test, use airplane mode after loading the answer.")
         label("1. Open Accessibility → Installed apps → MITA Reader and enable it. The Scan button stays on screen. Turn off the same switch after testing.")

@@ -27,14 +27,14 @@ class ProbeTest {
     }
 
     @Test fun normalizesWhitespaceForMatchingOnly() {
-        assertEquals("four\n\nfive", continuation("zero one two\nthree", "one  two three four\n\nfive"))
+        assertEquals(" four\n\nfive", continuation("zero one two\nthree", "one  two three four\n\nfive"))
     }
 
     @Test fun retainsRepeatedParagraphOutsideAdjacentOverlap() {
         val repeated = "This line repeats."
         assertNull(probe.accept(frame("$repeated First distinct bridge.")))
-        assertNull(probe.accept(frame("First distinct bridge. Second distinct bridge.")))
-        assertNull(probe.accept(frame("Second distinct bridge. $repeated")))
+        assertNull(probe.accept(frame("First distinct bridge.\n\nSecond distinct bridge.")))
+        assertNull(probe.accept(frame("Second distinct bridge.\n\n$repeated")))
         assertEquals("$repeated First distinct bridge.\n\nSecond distinct bridge.\n\n$repeated", probe.text)
     }
 

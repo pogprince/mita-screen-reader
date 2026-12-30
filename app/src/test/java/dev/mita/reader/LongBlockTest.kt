@@ -27,7 +27,7 @@ class LongBlockTest {
     @Test fun continuesAcrossLargeBlockWithoutReadingItTwice() {
         val result = runScan(setOf(1, 2), 3)
         assertEquals(3, moves)
-        assertEquals("$block\n\nStation 9 arrives", result.text)
+        assertEquals("$block Station 9 arrives", result.text)
         assertTrue(result.summary.contains("Stations 8–9 in order"))
         assertTrue(result.summary.contains("7 → 10 words · 2 views"))
     }

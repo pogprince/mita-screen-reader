@@ -26,7 +26,7 @@ class ScanTest {
             }
         }
         assertEquals(2, steps)
-        assertEquals("start first shared phrase\n\nsecond shared phrase\n\nfinish", result.text)
+        assertEquals("start first shared phrase second shared phrase finish", result.text)
         assertTrue(result.summary.contains("8 words · 3 views"))
         assertTrue(result.summary.contains("Short swipe × 2"))
         assertTrue(result.summary.startsWith("Possible end"))

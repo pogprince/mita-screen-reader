@@ -69,7 +69,8 @@ internal fun continuation(previous: String, next: String): String? {
         return line.indexOf(key) == line.lastIndexOf(key)
     }
     if (!unique(a) || !unique(b.map { it.value })) return null
-    return next.substring(b[matched].range.first)
+    // Keep the actual separator after the overlap. A scroll can end mid-sentence.
+    return next.substring(b[matched - 1].range.last + 1)
 }
 
 internal class Probe(private val source: Source) {
@@ -102,9 +103,9 @@ internal class Probe(private val source: Source) {
         val addition = if (pages == 0) frame.text else
             continuation(last, frame.text) ?: return stop("No reliable overlap")
         if (addition.isBlank()) return stop("No new text")
-        if (text.length + addition.length + 2 > MAX_CHARS) return stop("Text limit")
+        if (text.length + addition.length > MAX_CHARS) return stop("Text limit")
         if (pages == 0) uncertain = frame.uncertainStart
-        text = if (pages == 0) addition else "$text\n\n$addition"
+        text += addition
         last = frame.text
         pages++
         return null

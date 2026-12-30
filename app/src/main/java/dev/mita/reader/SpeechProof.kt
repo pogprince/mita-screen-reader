@@ -5,16 +5,10 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 
-internal fun chunkEnd(text: String, start: Int, limit: Int): Int {
-    val end = minOf(text.length, start + limit)
-    if (end == text.length) return end
-    val space = text.lastIndexOf(' ', end - 1)
-    if (space > start + limit / 2) return space + 1
-    return if (text[end - 1].isHighSurrogate()) end - 1 else end
-}
-
-// One disposable engine per proof. Only one utterance in flight, no synthesis files.
+// One disposable engine per proof. Queue just one utterance ahead so the
+// engine can prepare the next phrase while the current one is still playing.
 internal class SpeechProof(
     context: Context,
     private var text: String,
@@ -23,7 +17,7 @@ internal class SpeechProof(
     private val main = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
     private var cursor = 0
-    private var pending = ""
+    private val pending = ArrayDeque<String>()
     private val missing = "Install an offline English voice in Text-to-speech settings"
     private val timeout = Runnable { fail("Voice timed out") }
 
@@ -34,43 +28,61 @@ internal class SpeechProof(
         }
     }
 
+    private fun chooseVoice(tts: TextToSpeech): Boolean {
+        val voices = tts.voices.orEmpty().associateBy { it.name }
+        val options = voices.values.map {
+            VoiceOption(it.name, it.locale, it.quality, it.isNetworkConnectionRequired,
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty())
+        }
+        for (choice in offlineChoices(options, tts.voice?.name, Locale.getDefault())) {
+            if (tts.setVoice(voices.getValue(choice.name)) != TextToSpeech.SUCCESS) continue
+            val active = tts.voice ?: continue
+            if (active.name == choice.name && !active.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in active.features.orEmpty()) return true
+        }
+        return false
+    }
+
     private fun prepare() {
         val tts = engine ?: return
-        val voice = tts.voices.orEmpty().filter {
-            it.locale.language == "en" && !it.isNetworkConnectionRequired &&
-                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-        }.sortedByDescending { it.locale.country == "US" }.firstOrNull()
-        if (voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS ||
-            tts.voice?.name != voice.name || tts.voice?.isNetworkConnectionRequired != false) {
-            return fail(missing)
-        }
+        if (!chooseVoice(tts)) return fail(missing)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) = Unit
             override fun onDone(id: String) {
-                main.post { if (id == pending) next() }
+                main.post {
+                    if (pending.firstOrNull() == id) {
+                        pending.removeFirst()
+                        fillQueue()
+                    }
+                }
             }
             @Deprecated("Required by Android")
             override fun onError(id: String) {
-                main.post { if (id == pending) fail("Speech failed. Check offline voice.") }
+                main.post { if (id in pending) fail("Speech failed. Check offline voice.") }
             }
         })
-        next()
+        fillQueue()
     }
 
-    private fun next() {
+    private fun fillQueue() {
         val tts = engine ?: return
         main.removeCallbacks(timeout)
-        if (cursor == text.length) {
+        if (cursor == text.length && pending.isEmpty()) {
             close()
             finish("Speech finished")
             return
         }
         main.postDelayed(timeout, 180_000)
-        val start = cursor
-        cursor = chunkEnd(text, start, minOf(1200, TextToSpeech.getMaxSpeechInputLength()))
-        pending = cursor.toString()
-        if (tts.speak(text.substring(start, cursor), TextToSpeech.QUEUE_FLUSH, null, pending) !=
-            TextToSpeech.SUCCESS) fail("Voice unavailable")
+        while (cursor < text.length && pending.size < 2) {
+            val start = cursor
+            cursor = chunkEnd(text, start, minOf(1200, TextToSpeech.getMaxSpeechInputLength()))
+            val id = cursor.toString()
+            pending.addLast(id)
+            val mode = if (start == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            if (tts.speak(text.substring(start, cursor), mode, null, id) != TextToSpeech.SUCCESS) {
+                return fail("Voice unavailable")
+            }
+        }
     }
 
     private fun fail(reason: String) {
@@ -81,7 +93,7 @@ internal class SpeechProof(
 
     fun close() {
         main.removeCallbacks(timeout)
-        pending = ""
+        pending.clear()
         text = ""
         engine?.stop()
         engine?.shutdown()

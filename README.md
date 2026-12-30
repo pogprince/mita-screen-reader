@@ -1,16 +1,22 @@
-# MITA Reader · M0.3 phone test
+# MITA Reader · M0.4 phone test
 
-A local Android experiment for a Samsung Galaxy S23 Ultra running Android 13 or later. This build tests the official ChatGPT Android app. On the first build speech continued during screen lock, but collection appeared to stop after about one scroll. This update needs a new extraction test. Please use only a public sample answer.
+A local Android experiment for a Samsung Galaxy S23 Ultra running Android 13 or later. This build tests the official ChatGPT Android app. On M0.3 the owner reported the long story scrolled to the end and was read without overlap. M0.4 tests more natural offline phrasing. Please use only a public sample answer.
 
 ## Updating the test build
 
-Turn off MITA Reader under Accessibility → Installed apps. Open **MITA-Reader-M0.3.apk**, tap **Update**, then re-enable the service. The service still uses the gesture capability added in M0.2. During Scan it can swipe up a short distance inside ChatGPT when precise scroll amounts are unavailable. Keep your hands off the screen until the scan ends unless you want to cancel. An in-flight swipe can finish after cancellation.
+Turn off MITA Reader under Accessibility → Installed apps. Open **MITA-Reader-M0.4.apk**, tap **Update**, then re-enable the service. The service still uses the gesture capability added in M0.2. During Scan it can swipe up a short distance inside ChatGPT when precise scroll amounts are unavailable. Keep your hands off the screen until the scan ends unless you want to cancel. An in-flight swipe can finish after cancellation.
 
 One scroll alone cannot tell us whether the whole reply was captured. Android may expose several screens of text at once. Before tapping Listen, note the stop message and the Station line for the sample below. The two word counts show the initial sample and final total. Views counts only samples that added text. The movement count includes attempts that returned no new text. A partial result can still contain the full reply, so compare it with the actual ending. The full player and skip controls are still deferred.
 
+## Compare the voice on M0.4
+
+Use **Scan → Listen** on the same public story as before. Listen for odd pauses in the middle of a sentence, particularly where the phone scrolled, and for how questions and dialogue sound. Check that the ending still plays. No need to send any text or diagnostic counts.
+
+MITA keeps the wording as written. It chooses an installed offline English voice by the engine’s quality rating, preferring the engine’s current voice and then the phone's region on ties. It cannot create a new speaking style that the engine does not support. To compare engines on Samsung, search Settings for **Text-to-speech**, find **Preferred engine**, and use **Play** to compare installed engines if available. This changes the phone-wide setting. Keep an offline English voice installed for the chosen engine. Test with Wi-Fi and mobile data off. Close the current MITA session before rescanning.
+
 ## Install and enable
 
-1. Open **MITA-Reader-M0.3.apk** on the phone, tap **Install**, then **Open**. This is a personal debug build. Only grant the download app permission to install unknown apps if you trust the file. Revoke that permission afterwards. If security policy blocks installation, stop and report the message.
+1. Open **MITA-Reader-M0.4.apk** on the phone, tap **Install**, then **Open**. This is a personal debug build. Only grant the download app permission to install unknown apps if you trust the file. Revoke that permission afterwards. If security policy blocks installation, stop and report the message.
 2. In Settings, search for **Text-to-speech**. Check that the preferred Samsung or Google engine has an English voice downloaded. The engine's settings usually have **Install voice data**. Test the voice with Wi-Fi and mobile data off.
 3. In MITA Reader tap **Open accessibility settings** → **Installed apps** → **MITA Reader**. Read Android's warning before enabling. This powerful permission allows inspecting app windows and performing accessibility actions. Android may require a separate decision under **Settings → Apps → MITA Reader → ⋮ → Allow restricted settings** for trusted sideloaded apps. If unavailable, stop and report what the phone says.
 4. A fixed **Scan** button should appear at the right. To remove it, turn off MITA Reader in the same Accessibility menu. Disable it after testing. Uninstalling also removes it.
