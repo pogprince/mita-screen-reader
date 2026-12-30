@@ -1,0 +1,4 @@
+<resources>
+    <string name="open_settings">Open accessibility settings</string>
+    <string name="service_description">For the MITA test, tapping Scan reads accessible text and scrolls the ChatGPT window. Only test public sample content. Text stays in memory and is shared with your selected speech engine only when you tap Listen. Close clears it. Turn this service off here to remove the controls.</string>
+</resources>
