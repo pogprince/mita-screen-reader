@@ -49,8 +49,8 @@ class InterfaceTest {
         assertFalse(clicked)
         val playback = Robolectric.buildService(PlaybackService::class.java).create().get()
         panel.attachPlayer(playback) { clicked = true }
-        panel.playback(PlayerState(0, 10, true, 1f))
-        panel.playback(PlayerState(2, 10, true, 1f))
+        panel.playback(PlayerState(0, 10, true, 2f))
+        panel.playback(PlayerState(2, 10, true, 2f))
         assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
         tap("Collapse")
         assertTrue(views(root).none { it is SeekBar })
@@ -66,15 +66,15 @@ class InterfaceTest {
         val states = mutableListOf<PlayerState>()
         service.begin("First\n\nSecond\n\nThird", { states.add(it) }, { fail(it) })
         try {
-            assertEquals(PlayerState(0, 3, true, 1f), states.last())
+            assertEquals(PlayerState(0, 3, true, 2f), states.last())
             service.play(false)
             service.step(1)
-            service.rate(1.5f)
-            assertEquals(PlayerState(1, 3, false, 1.5f), states.last())
+            service.rate(3f)
+            assertEquals(PlayerState(1, 3, false, 3f), states.last())
             service.seek(2)
             service.play(true)
-            assertEquals(PlayerState(2, 3, true, 1.5f), states.last())
-            assertEquals(1.5f, service.getSharedPreferences(PREFS, 0).getFloat(SPEED, 1f))
+            assertEquals(PlayerState(2, 3, true, 3f), states.last())
+            assertEquals(3f, service.getSharedPreferences(PREFS, 0).getFloat(SPEED, 2f))
         } finally {
             service.release()
         }

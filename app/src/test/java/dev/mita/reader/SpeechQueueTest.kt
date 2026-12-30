@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SpeechQueueTest {
     private val reply = (1..120).joinToString(" ") { "Word$it" }
-    private val reading = Reading(reply, 1f)
+    private val reading = Reading(reply, 2f)
     private val queue = SpeechQueue(reading)
 
     @Test fun continuousRateTapsKeepAdvancingEvenWithoutWordCallbacks() {
@@ -34,38 +34,38 @@ class SpeechQueueTest {
     @Test fun newestRateWinsAtNextSubmissionAndPrefetchNeverReplays() {
         val part = queue.next(4000)!!
         queue.mark(part.id, 10)
-        reading.change(speed = 1.25f)
-        reading.change(speed = 2f)
+        reading.change(speed = 2.5f)
+        reading.change(speed = 4f)
         assertFalse(queue.nearEnd())
         queue.mark(part.id, part.text.length - 5)
         val ahead = queue.next(4000)!!
-        assertEquals(2f, ahead.speed)
+        assertEquals(4f, ahead.speed)
         assertEquals(part.text.length, ahead.start)
-        reading.change(speed = 1.5f)
+        reading.change(speed = 3f)
         assertNull(queue.next(4000))
         assertTrue(queue.complete(part.id))
         assertFalse(queue.mark(part.id, 1))
         assertTrue(queue.mark(ahead.id, 0))
         assertTrue(queue.complete(ahead.id))
         val next = queue.next(4000)!!
-        assertEquals(1.5f, next.speed)
+        assertEquals(3f, next.speed)
         assertEquals(part.text.length + ahead.text.length, next.start)
     }
 
     @Test fun pauseAndSeekInvalidateOldPartsAndApplyNewSpeedOnResume() {
-        val document = Reading("First paragraph\n\nSecond paragraph", 1f)
+        val document = Reading("First paragraph\n\nSecond paragraph", 2f)
         val parts = SpeechQueue(document)
         val first = parts.next(4000)!!
         document.change(playing = false, target = 1)
         parts.reset()
-        document.change(speed = 1.5f)
+        document.change(speed = 3f)
         assertNull(parts.next(4000))
         document.change(playing = true)
         parts.reset()
         val next = parts.next(4000)!!
         assertFalse(parts.complete(first.id))
         assertEquals("Second paragraph", next.text)
-        assertEquals(1.5f, next.speed)
+        assertEquals(3f, next.speed)
         assertTrue(parts.complete(next.id))
         assertTrue(parts.finished)
     }

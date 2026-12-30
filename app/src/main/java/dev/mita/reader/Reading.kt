@@ -3,7 +3,8 @@ package dev.mita.reader
 import java.text.BreakIterator
 import java.util.Locale
 
-internal val speeds = listOf(1f, 1.25f, 1.5f, 2f)
+internal const val DEFAULT_SPEED = 2f
+internal val speeds = listOf(DEFAULT_SPEED, 2.5f, 3f, 4f)
 internal fun Float.label() = toString().removeSuffix(".0") + "×"
 
 internal data class PlayerState(val index: Int, val total: Int, val playing: Boolean, val speed: Float)
@@ -13,7 +14,7 @@ internal class Reading(text: String, speed: Float) {
     val paragraphs = text.split(Regex("""\n[ \t]*\n+""")).map { it.trim() }.filter { it.isNotEmpty() }
     init { require(paragraphs.isNotEmpty()) }
 
-    var state = PlayerState(0, paragraphs.size, true, speed.takeIf { it in speeds } ?: 1f)
+    var state = PlayerState(0, paragraphs.size, true, speed.takeIf { it in speeds } ?: DEFAULT_SPEED)
         private set
     var offset = 0
         private set

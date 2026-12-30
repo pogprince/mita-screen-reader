@@ -67,7 +67,7 @@ class PlaybackService : Service() {
     }
 
     internal fun begin(text: String, render: (PlayerState) -> Unit, done: (String) -> Unit) {
-        val reading = Reading(text, prefs.getFloat(SPEED, 1f))
+        val reading = Reading(text, prefs.getFloat(SPEED, DEFAULT_SPEED))
         document = reading
         changed = render
         ended = done
