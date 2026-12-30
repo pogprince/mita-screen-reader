@@ -9,7 +9,8 @@ internal data class Frame(
     val source: Source,
     val text: String,
     val details: String,
-    val uncertainStart: Boolean = false
+    val uncertainStart: Boolean = false,
+    val web: WebPage? = null
 )
 
 // Character locations are UTF-16 indexed. Null means no usable mapping. An empty
@@ -75,6 +76,7 @@ internal fun continuation(previous: String, next: String): String? {
 
 internal class Probe(private val source: Source) {
     private var last = ""
+    private var priorWeb: WebPage? = null
     var text = ""
         private set
     var pages = 0
@@ -88,6 +90,7 @@ internal class Probe(private val source: Source) {
         finished = true
         text = ""
         last = ""
+        priorWeb = null
     }
 
     // A non-null reason terminates the scan without committing the rejected frame.
@@ -100,13 +103,19 @@ internal class Probe(private val source: Source) {
         if (frame.source != source || !eligible(source.packageName, true)) return stop("Source changed")
         if (frame.text.isBlank()) return stop("No eligible text")
         if (pages > MAX_MOVES || frame.text.length > MAX_CHARS) return stop("Safety limit")
-        val addition = if (pages == 0) frame.text else
-            continuation(last, frame.text) ?: return stop("No reliable overlap")
+        val web = frame.web.takeIf { source.packageName == FIREFOX }
+        val header = web?.pinned(priorWeb, true).orEmpty()
+        val footer = web?.pinned(priorWeb, false).orEmpty()
+        val incoming = frame.text.removePrefix(header).removeSuffix(footer)
+        val addition = if (pages == 0) incoming else
+            continuation(last.removeSuffix(footer), incoming) ?: return stop("No reliable overlap")
         if (addition.isBlank()) return stop("No new text")
-        if (text.length + addition.length > MAX_CHARS) return stop("Text limit")
+        val base = if (last.endsWith(footer)) text.removeSuffix(footer) else text
+        if (base.length + addition.length > MAX_CHARS) return stop("Text limit")
         if (pages == 0) uncertain = frame.uncertainStart
-        text += addition
-        last = frame.text
+        text = base + addition
+        last = incoming
+        priorWeb = web
         pages++
         return null
     }

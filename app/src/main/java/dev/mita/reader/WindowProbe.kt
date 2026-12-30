@@ -67,7 +67,7 @@ internal class WindowProbe(
     }
 
     private class Entry(val node: Node, val rect: Rect, val parent: Entry?)
-    private data class TextBlock(val rect: Rect, val value: String, val uncertain: Boolean)
+    private data class TextBlock(val rect: Rect, val value: String, val uncertain: Boolean, val link: Boolean = false)
 
     private fun Node.action(): Int? {
         val actions = actionList.map { it.id }
@@ -171,7 +171,7 @@ internal class WindowProbe(
             if (value.isEmpty()) continue
             size += value.length
             if (size > MAX_CHARS) throw Halt("Viewport limit")
-            blocks += TextBlock(item.rect, value, range == null && (atEdge || raw.length > 500))
+            blocks += TextBlock(item.rect, value, range == null && (atEdge || raw.length > 500), n.isClickable)
             generateSequence(item.parent) { it.parent }.forEach {
                 childValues.getOrPut(it) { mutableListOf() }.add(raw)
             }
@@ -186,11 +186,23 @@ internal class WindowProbe(
         }
         val details = "$seen nodes · $textNodes text · $markers markers\n$located located · $scroll"
         if (identify() != source) throw Halt("Source changed")
+        val web = if (source.packageName == FIREFOX) {
+            val backwardOnly = action == null && content?.node?.actionList.orEmpty().any {
+                it.id == Node.ACTION_SCROLL_BACKWARD || it.id == Node.AccessibilityAction.ACTION_SCROLL_UP.id
+            }
+            WebPage(area.height(), ordered.map {
+                WebBlock(it.value, it.rect.top - area.top, it.rect.bottom - area.top, it.link)
+            }, backwardOnly)
+        } else null
         val frame = Frame(source, ordered.joinToString("\n\n") { it.value }, details,
-            ordered.firstOrNull()?.uncertain == true)
+            ordered.firstOrNull()?.uncertain == true, web)
         val node = content?.node ?: return Sample(frame, Move.NONE)
-        if (action == null) return Sample(frame, if (node.isScrollable) Move.END else Move.NONE)
-        val precise = Build.VERSION.SDK_INT >= 35 && node.isGranularScrollingSupported
+        // Gecko can keep a scrollable WebView but drop its forward action after
+        // the toolbar collapses. An absent action alone is not proof of the end.
+        if (action == null && (web == null || !node.isScrollable)) {
+            return Sample(frame, if (node.isScrollable) Move.END else Move.NONE)
+        }
+        val precise = action != null && Build.VERSION.SDK_INT >= 35 && node.isGranularScrollingSupported
         return Sample(frame, if (precise) Move.GRANULAR else Move.SWIPE) {
             check()
             if (identify() != source || !node.refresh() || node.blocked(source) ||
@@ -201,7 +213,7 @@ internal class WindowProbe(
                 check()
                 signal.arm(source, android.os.SystemClock.uptimeMillis())
                 node.performAction(action, Bundle().apply {
-                    putFloat(Node.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, 0.45f)
+                    putFloat(Node.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, if (web != null) 0.30f else 0.45f)
                 })
             } else {
                 shortSwipe(source, area, check)
@@ -238,7 +250,7 @@ internal class WindowProbe(
         }
         val x = area.left + area.width() / 4
         val bottom = area.top + area.height() * 7 / 10
-        val top = area.top + area.height() * 35 / 100
+        val top = area.top + area.height() * (if (source.packageName == FIREFOX) 44 else 35) / 100
         val route = Rect(x - 2, top - 2, x + 2, bottom + 2)
         val region = Region()
         window.getRegionInScreen(region)

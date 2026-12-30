@@ -132,7 +132,7 @@ class ReaderService : AccessibilityService() {
         buttons.add("Retry" to ::startScan)
         buttons.add("Close" to { reset() })
         val message = if (result.text.isNotBlank()) {
-            "Possibly incomplete\n${countWords(result.text)} words collected"
+            "${stopExplanation(result.summary.substringBefore('\n'))}\n${countWords(result.text)} words collected"
         } else result.summary.substringBefore('\n').removePrefix("Partial · ")
         panel?.notice(message, buttons)
         main.postDelayed(expire, 120_000)

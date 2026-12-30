@@ -32,7 +32,8 @@ internal class Scan(
             check()
             val sample = read(::check)
             if (sample.frame.source != source) throw Halt("Window changed")
-            val stable = previous?.frame?.text == sample.frame.text && previous?.move == sample.move
+            val stable = previous?.frame?.text == sample.frame.text && previous?.move == sample.move &&
+                previous?.frame?.web == sample.frame.web
             val stale = sample.frame.text == lastText || sample.frame.text.isBlank()
             if (stable && (!stale || attempt == 8)) return sample
             previous = sample
@@ -45,6 +46,7 @@ internal class Scan(
         val probe = Probe(source)
         var details = ""
         var lastText: String? = null
+        var previousWeb: WebPage? = null
         var moves = 0
         var same = 0
         var firstWords = 0
@@ -61,13 +63,19 @@ internal class Scan(
                 val sample = settled(lastText)
                 details = sample.frame.details
                 check()
-                val advanced = moved()
-                if (sample.frame.text == lastText) {
+                val web = sample.frame.web.takeIf { source.packageName == FIREFOX }
+                val advanced = moved() || web?.movedFrom(previousWeb) == true
+                val checkedBottom = !advanced && web?.backwardOnly == true && web == previousWeb
+                previousWeb = web
+                val prior = lastText
+                val alreadyRead = web != null && prior != null && sample.frame.text.isNotBlank() &&
+                    prior.endsWith("\n\n" + sample.frame.text)
+                if (sample.frame.text == prior || alreadyRead) {
                     // One accessibility node may span several screens. Never duplicate it.
                     // Require fresh movement for each retry, even if dispatch succeeded.
-                    if (sample.move == Move.END) return result("Possible end · same text", true)
+                    if (sample.move == Move.END || checkedBottom) return result("Possible end · same text", true)
                     if (!advanced) return result("Partial · No new text")
-                    if (++same > 2) return result("Partial · same text after scrolling")
+                    if (++same > (if (web == null) 2 else 5)) return result("Partial · same text after scrolling")
                 } else {
                     probe.accept(sample.frame)?.let { return result("Partial · $it") }
                     committed(probe.text)
