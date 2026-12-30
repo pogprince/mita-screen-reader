@@ -7,8 +7,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
-// Queue just one utterance ahead so the
-// engine can prepare the next phrase while the current one is still playing.
+// Android snapshots speech rate when speak() is called. Keep only a short
+// phrase in flight and read the most recent rate at each new submission.
 internal class SpeechPlayer(
     context: Context,
     private val reading: Reading,
@@ -17,12 +17,9 @@ internal class SpeechPlayer(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
-    private data class Part(val id: String, val token: Int, val paragraph: Int, val start: Int)
-    private var paragraph = 0
-    private var cursor = 0
+    private val queue = SpeechQueue(reading)
     private var ready = false
-    private var sequence = 0
-    private val pending = ArrayDeque<Part>()
+    private var appliedRate: Float? = null
     private val missing = "Install an offline English voice in Text-to-speech settings"
     private val timeout = Runnable { fail("Voice timed out") }
 
@@ -57,15 +54,12 @@ internal class SpeechPlayer(
             override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) = mark(id, start)
             override fun onDone(id: String) {
                 main.post {
-                    if (pending.firstOrNull()?.id == id) {
-                        pending.removeFirst()
-                        fillQueue()
-                    }
+                    if (queue.complete(id)) fillQueue()
                 }
             }
             @Deprecated("Required by Android")
             override fun onError(id: String) {
-                main.post { if (pending.any { it.id == id }) fail("Check your offline voice") }
+                main.post { if (queue.contains(id)) fail("Check your offline voice") }
             }
         })
         ready = true
@@ -74,44 +68,35 @@ internal class SpeechPlayer(
 
     private fun mark(id: String, start: Int) {
         main.post {
-            val part = pending.firstOrNull() ?: return@post
-            if (part.id != id) return@post
             val before = reading.state
-            reading.entered(part.token, part.paragraph, part.start + start)
+            if (!queue.mark(id, start)) return@post
             if (before != reading.state) update(reading.state)
+            if (queue.nearEnd()) fillQueue()
         }
     }
 
     fun restart() {
         val tts = engine ?: return
         if (!ready) return
-        pending.clear()
+        queue.reset()
         main.removeCallbacks(timeout)
         tts.stop()
-        if (!reading.state.playing) return
-        paragraph = reading.state.index
-        cursor = reading.resumeOffset()
-        if (tts.setSpeechRate(reading.state.speed) != TextToSpeech.SUCCESS) return fail("Speed unavailable")
-        fillQueue()
+        if (reading.state.playing) fillQueue()
     }
 
     private fun fillQueue() {
         val tts = engine ?: return
         main.removeCallbacks(timeout)
-        if (paragraph == reading.paragraphs.size && pending.isEmpty()) return finish("")
+        val part = queue.next(TextToSpeech.getMaxSpeechInputLength())
+        if (queue.finished) return finish("")
         main.postDelayed(timeout, 180_000)
-        while (paragraph < reading.paragraphs.size && pending.size < 2) {
-            val text = reading.paragraphs[paragraph]
-            val start = cursor
-            cursor = chunkEnd(text, start, minOf(1200, TextToSpeech.getMaxSpeechInputLength()))
-            val part = Part((++sequence).toString(), reading.generation, paragraph, start)
-            pending.addLast(part)
-            if (tts.speak(text.substring(start, cursor), TextToSpeech.QUEUE_ADD, null, part.id) !=
-                TextToSpeech.SUCCESS) return fail("Voice unavailable")
-            if (cursor == text.length) {
-                paragraph++
-                cursor = 0
-            }
+        if (part == null) return
+        if (part.speed != appliedRate) {
+            if (tts.setSpeechRate(part.speed) != TextToSpeech.SUCCESS) return fail("Speed unavailable")
+            appliedRate = part.speed
+        }
+        if (tts.speak(part.text, TextToSpeech.QUEUE_ADD, null, part.id) != TextToSpeech.SUCCESS) {
+            fail("Voice unavailable")
         }
     }
 
@@ -121,7 +106,7 @@ internal class SpeechPlayer(
 
     fun close() {
         main.removeCallbacksAndMessages(null)
-        pending.clear()
+        queue.clear()
         engine?.setOnUtteranceProgressListener(null)
         engine?.stop()
         engine?.shutdown()

@@ -21,10 +21,11 @@ internal class Reading(text: String, speed: Float) {
         private set
 
     fun change(playing: Boolean = state.playing, target: Int? = null, speed: Float = state.speed) {
+        // Playback callbacks stay valid across rate-only changes.
+        if (target != null || playing != state.playing) generation++
         if (target != null) offset = 0
         state = state.copy(index = (target ?: state.index).coerceIn(paragraphs.indices),
             playing = playing, speed = speed.takeIf { it in speeds } ?: state.speed)
-        generation++
     }
 
     fun entered(token: Int, paragraph: Int, start: Int) {

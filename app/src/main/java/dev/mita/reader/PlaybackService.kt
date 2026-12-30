@@ -124,7 +124,6 @@ class PlaybackService : Service() {
         reading.change(speed = value)
         prefs.edit().putFloat(SPEED, value).apply()
         publish(reading.state)
-        speech?.restart()
     }
 
     // Only an active MediaStyle session is posted. Android 13+ exempts these
