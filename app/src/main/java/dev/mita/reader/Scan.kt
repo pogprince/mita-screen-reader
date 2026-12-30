@@ -13,7 +13,8 @@ internal class Scan(
     private val source: Source,
     private val read: (() -> Unit) -> Sample,
     private val clock: () -> Long,
-    private val waitFor: (Long) -> Unit = Thread::sleep
+    private val waitFor: (Long) -> Unit = Thread::sleep,
+    private val moved: () -> Boolean = { false }
 ) {
     private val deadline = clock() + 180_000
 
@@ -44,20 +45,35 @@ internal class Scan(
         var details = ""
         var lastText: String? = null
         var moves = 0
+        var same = 0
+        var firstWords = 0
         var method = "No movement"
         fun result(reason: String): Result {
             val start = if (probe.uncertain) "\nCheck clipped start" else ""
-            val words = Regex("""\S+""").findAll(probe.text).count()
-            return Result("$reason\n$words words · ${probe.pages} views\n$method × $moves$start\n$details", probe.text)
+            val words = countWords(probe.text)
+            val stations = stationReport(probe.text)?.let { "\n$it" }.orEmpty()
+            val summary = "$reason$stations\n$firstWords → $words words · ${probe.pages} views"
+            return Result("$summary\n$method × $moves$start\n$details", probe.text)
         }
         try {
             while (true) {
                 val sample = settled(lastText)
                 details = sample.frame.details
                 check()
-                probe.accept(sample.frame)?.let { return result("Partial · $it") }
-                lastText = sample.frame.text
-                progress(probe.pages)
+                val advanced = moved()
+                if (sample.frame.text == lastText) {
+                    // One accessibility node may span several screens. Never duplicate it.
+                    // Require fresh movement for each retry, even if dispatch succeeded.
+                    if (sample.move == Move.END) return result("Possible end · same text")
+                    if (!advanced) return result("Partial · No new text")
+                    if (++same > 2) return result("Partial · same text after scrolling")
+                } else {
+                    probe.accept(sample.frame)?.let { return result("Partial · $it") }
+                    if (probe.pages == 1) firstWords = countWords(probe.text)
+                    same = 0
+                    lastText = sample.frame.text
+                }
+                progress(moves)
                 when (sample.move) {
                     Move.NONE -> return result("Partial · viewport only")
                     Move.END -> return result("Possible end · verify")

@@ -110,3 +110,16 @@ internal class Probe(private val source: Source) {
         return null
     }
 }
+
+internal fun countWords(text: String) = words.findAll(text).count()
+
+// M0 diagnostic for the public README fixture only. Never affects collection or speech.
+// Return bounded marker numbers, never a free-form preview over another app.
+internal fun stationReport(text: String): String? {
+    val pattern = Regex("""(?i)\bstation\s+([1-9]|1\d|2[0-4])\b""")
+    val numbers = pattern.findAll(text).map { it.groupValues[1].toInt() }.toList()
+    if (numbers.isEmpty()) return null
+    if (numbers.size == 1) return "Station ${numbers.first()} only"
+    if (numbers.zipWithNext().any { (a, b) -> b != a + 1 }) return "Stations · gap or repeat"
+    return "Stations ${numbers.first()}–${numbers.last()} in order"
+}

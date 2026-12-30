@@ -11,6 +11,7 @@ import java.util.concurrent.Future
 class ReaderService : AccessibilityService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var signal: ScrollSignal? = null
     private var task: Future<*>? = null
     private var panel: Panel? = null
     private var voice: SpeechProof? = null
@@ -25,9 +26,16 @@ class ReaderService : AccessibilityService() {
     }
 
     // Events never initiate a read. Re-resolve the active source at every user-requested sample.
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val active = signal ?: return
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            event.packageName?.toString() == CHATGPT) {
+            active.observe(event.windowId, event.eventTime, event.scrollDeltaY)
+        }
+    }
 
     private fun reset(message: String = "") {
+        signal = null
         generation++
         task?.cancel(true)
         task = null
@@ -43,12 +51,16 @@ class ReaderService : AccessibilityService() {
             panel?.show("Scanning · $count", "Cancel" to { reset() })
         }
         scanning(0)
+        val movement = ScrollSignal()
+        signal = movement
         task = worker.submit {
             val result = try {
-                val window = WindowProbe(this)
+                val window = WindowProbe(this, movement)
                 val source = window.identify()
-                Scan(source, { check -> window.sample(source, check) }, android.os.SystemClock::elapsedRealtime).run { pages ->
-                    main.post { if (generation == id) scanning(pages) }
+                Scan(source, { check -> window.sample(source, check) },
+                    android.os.SystemClock::elapsedRealtime, moved = movement::consume
+                ).run { moves ->
+                    main.post { if (generation == id) scanning(moves) }
                 }
             } catch (_: InterruptedException) {
                 return@submit
@@ -63,6 +75,7 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun review(id: Long, result: Result) {
+        signal = null
         val close = "Close" to { reset() }
         if (result.text.isEmpty()) {
             panel?.show(result.summary, close)

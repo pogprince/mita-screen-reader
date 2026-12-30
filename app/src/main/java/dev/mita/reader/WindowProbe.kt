@@ -23,7 +23,10 @@ private fun Node.blocked() = packageName?.toString() != CHATGPT || isPassword ||
     isEditable || isTextEntryKey || className?.toString()?.endsWith("EditText") == true ||
     (Build.VERSION.SDK_INT >= 34 && isAccessibilityDataSensitive)
 
-internal class WindowProbe(private val service: AccessibilityService) {
+internal class WindowProbe(
+    private val service: AccessibilityService,
+    private val signal: ScrollSignal
+) {
     private val power = service.getSystemService(PowerManager::class.java)
     private val lock = service.getSystemService(KeyguardManager::class.java)
 
@@ -59,6 +62,8 @@ internal class WindowProbe(private val service: AccessibilityService) {
 
     // Retain nodes for one sample only. API 33+ manages node recycling.
     fun sample(source: Source, check: () -> Unit): Sample {
+        // Avoid sampling an old Compose subtree after a scroll.
+        service.clearCache()
         val window = foreground()
         if (source.window != window.id) throw Halt("Window changed")
         val root = window.root ?: throw Halt("Source unavailable")
@@ -160,6 +165,7 @@ internal class WindowProbe(private val service: AccessibilityService) {
             }
             if (precise) {
                 check()
+                signal.arm(source, android.os.SystemClock.uptimeMillis())
                 node.performAction(action, Bundle().apply {
                     putFloat(Node.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, 0.45f)
                 })
@@ -229,6 +235,7 @@ internal class WindowProbe(private val service: AccessibilityService) {
         }
         if (identify() != source) throw Halt("Source changed")
         check()
+        signal.arm(source, android.os.SystemClock.uptimeMillis())
         if (!service.dispatchGesture(gesture, callback, null)) return false
         if (!done.await(2, TimeUnit.SECONDS)) throw Halt("Swipe timed out")
         if (!completed) throw Halt("Swipe interrupted")
