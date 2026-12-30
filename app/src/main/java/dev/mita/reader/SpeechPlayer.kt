@@ -7,17 +7,22 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
-// One disposable engine per proof. Queue just one utterance ahead so the
+// Queue just one utterance ahead so the
 // engine can prepare the next phrase while the current one is still playing.
-internal class SpeechProof(
+internal class SpeechPlayer(
     context: Context,
-    private var text: String,
+    private val reading: Reading,
+    private val update: (PlayerState) -> Unit,
     private val finish: (String) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
+    private data class Part(val id: String, val token: Int, val paragraph: Int, val start: Int)
+    private var paragraph = 0
     private var cursor = 0
-    private val pending = ArrayDeque<String>()
+    private var ready = false
+    private var sequence = 0
+    private val pending = ArrayDeque<Part>()
     private val missing = "Install an offline English voice in Text-to-speech settings"
     private val timeout = Runnable { fail("Voice timed out") }
 
@@ -46,11 +51,13 @@ internal class SpeechProof(
     private fun prepare() {
         val tts = engine ?: return
         if (!chooseVoice(tts)) return fail(missing)
+        tts.setAudioAttributes(speechAttributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) = Unit
+            override fun onStart(id: String) = mark(id, 0)
+            override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) = mark(id, start)
             override fun onDone(id: String) {
                 main.post {
-                    if (pending.firstOrNull() == id) {
+                    if (pending.firstOrNull()?.id == id) {
                         pending.removeFirst()
                         fillQueue()
                     }
@@ -58,43 +65,64 @@ internal class SpeechProof(
             }
             @Deprecated("Required by Android")
             override fun onError(id: String) {
-                main.post { if (id in pending) fail("Speech failed. Check offline voice.") }
+                main.post { if (pending.any { it.id == id }) fail("Check your offline voice") }
             }
         })
+        ready = true
+        restart()
+    }
+
+    private fun mark(id: String, start: Int) {
+        main.post {
+            val part = pending.firstOrNull() ?: return@post
+            if (part.id != id) return@post
+            val before = reading.state
+            reading.entered(part.token, part.paragraph, part.start + start)
+            if (before != reading.state) update(reading.state)
+        }
+    }
+
+    fun restart() {
+        val tts = engine ?: return
+        if (!ready) return
+        pending.clear()
+        main.removeCallbacks(timeout)
+        tts.stop()
+        if (!reading.state.playing) return
+        paragraph = reading.state.index
+        cursor = reading.resumeOffset()
+        if (tts.setSpeechRate(reading.state.speed) != TextToSpeech.SUCCESS) return fail("Speed unavailable")
         fillQueue()
     }
 
     private fun fillQueue() {
         val tts = engine ?: return
         main.removeCallbacks(timeout)
-        if (cursor == text.length && pending.isEmpty()) {
-            close()
-            finish("Speech finished")
-            return
-        }
+        if (paragraph == reading.paragraphs.size && pending.isEmpty()) return finish("")
         main.postDelayed(timeout, 180_000)
-        while (cursor < text.length && pending.size < 2) {
+        while (paragraph < reading.paragraphs.size && pending.size < 2) {
+            val text = reading.paragraphs[paragraph]
             val start = cursor
             cursor = chunkEnd(text, start, minOf(1200, TextToSpeech.getMaxSpeechInputLength()))
-            val id = cursor.toString()
-            pending.addLast(id)
-            val mode = if (start == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            if (tts.speak(text.substring(start, cursor), mode, null, id) != TextToSpeech.SUCCESS) {
-                return fail("Voice unavailable")
+            val part = Part((++sequence).toString(), reading.generation, paragraph, start)
+            pending.addLast(part)
+            if (tts.speak(text.substring(start, cursor), TextToSpeech.QUEUE_ADD, null, part.id) !=
+                TextToSpeech.SUCCESS) return fail("Voice unavailable")
+            if (cursor == text.length) {
+                paragraph++
+                cursor = 0
             }
         }
     }
 
     private fun fail(reason: String) {
-        if (engine == null) return
-        close()
-        finish(reason)
+        if (engine != null) finish(reason)
     }
 
     fun close() {
-        main.removeCallbacks(timeout)
+        main.removeCallbacksAndMessages(null)
         pending.clear()
-        text = ""
+        engine?.setOnUtteranceProgressListener(null)
         engine?.stop()
         engine?.shutdown()
         engine = null

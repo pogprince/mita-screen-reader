@@ -79,3 +79,7 @@ The owner confirmed the M0 proof and prioritized controls and broad app support.
 
 Scan now exposes immutable committed text after each accepted sample for Stop & listen, and a separate end signal for automatic playback. Existing overlap rejection, interruption, bounds and gesture checks remain. M1 work is partial: no general guarantee of complete direct extraction, clipping, structured roles or visual coverage.
 Unit tests: 38 passed, including source changes, opt-in, partial snapshot and end detection.
+
+## Player build 1 — playback architecture
+
+Reading keeps the paragraph, UTF-16 cursor, generation and speed. SpeechPlayer uses the existing offline English voice policy and a two-utterance queue. Seek, pause and rate changes invalidate the old queue. Resume restarts at a sentence boundary if possible. The media service is bound locally by ReaderService. Only session controls cross Android intents. The foreground media notification contains generic position and speed, never source text. MediaSession provides play/pause, previous, next and stop. Audio focus loss and disconnection of headphones request pause. Android 13+ media session notifications are exempt from POST_NOTIFICATIONS (https://developer.android.com/develop/ui/views/notifications/notification-permission#exemptions). The only suppression is scoped to updates of this MediaStyle notification. No notification reader, network service or third-party speech engine was added.
