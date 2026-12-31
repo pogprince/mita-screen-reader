@@ -55,6 +55,7 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun haltScan() {
+        CommandSession.current?.end()
         picker?.remove()
         picker = null
         signal = null
@@ -92,7 +93,50 @@ class ReaderService : AccessibilityService() {
         panel?.manual({ startScan() }, { select(null) }, ::launcher)
     }
 
-    private fun voice() = reset("Voice commands are not installed in this checkpoint.")
+    private fun voice() {
+        haltScan()
+        val id = generation
+        val across = prefs.getBoolean(ENABLED, false)
+        panel?.notice("Opening voice…", listOf("Cancel" to { reset() }))
+        task = worker.submit {
+            val source = try { WindowProbe(this, ScrollSignal(), across).identify() }
+            catch (e: Exception) {
+                main.post { if (generation == id) reset((e as? Halt)?.reason ?: "Window unavailable") }
+                return@submit
+            }
+            main.post {
+                if (id != generation) return@post
+                panel?.hide()
+                val pending = CommandSession { command ->
+                    // Wait for the dialog to leave the window stack. Both
+                    // routes check the original source again before ingesting.
+                    main.postDelayed({ if (id == generation) route(command, source) }, 350)
+                }
+                CommandSession.current = pending
+                main.postDelayed({ pending.end(Command.Timeout) }, 35_000)
+                try {
+                    startActivity(Intent(this, VoiceActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS))
+                } catch (_: RuntimeException) { pending.end(Command.Unavailable) }
+            }
+        }
+    }
+
+    private fun route(command: Command, source: Source) {
+        haltScan()
+        val message = when (command) {
+            Command.Cancel -> return reset()
+            Command.FromHere -> return startScan(expected = source)
+            is Command.Choose -> return select(command.kind, source)
+            Command.Denied -> "Microphone off. Allow it in app settings or use Read."
+            Command.Unavailable -> "Offline voice input unavailable. Check the offline English (US) speech pack or use Read."
+            Command.Unsupported -> "Try “Read this article” or choose Read."
+            Command.Timeout -> "Voice timed out. Try again or use Read."
+        }
+        panel?.notice(message, listOf("Read" to ::manual, "Retry" to ::voice, "Close" to { reset() }))
+        main.postDelayed(expire, 45_000)
+    }
 
     private fun watchSelection(id: Long, source: Source) {
         main.postDelayed({

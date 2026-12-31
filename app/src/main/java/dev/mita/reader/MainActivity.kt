@@ -30,7 +30,7 @@ class MainActivity : Activity() {
             .any { it.resolveInfo.serviceInfo.packageName == packageName }
         status.text = if (enabled) "Ready to read" else "Turn on the reader"
         instruction.text = if (enabled)
-            "Open the text you want to hear. Tap the floating reader icon to start from here."
+            "Tap the house, then choose Read or Voice."
         else "In Accessibility, open Installed apps, choose MITA Reader and turn it on."
     }
 
@@ -125,7 +125,7 @@ class MainActivity : Activity() {
             gap(22)
             addView(label("Using the bubble", 19, INK, true).apply { isAccessibilityHeading = true })
             gap(10)
-            addView(label("Drag it to move. Tap to collect text and scroll. Keep the app open until listening starts, or tap Stop & listen to hear what’s ready.", 16, muted))
+            addView(label("Drag it to move. Choose Read from here to scroll, or Select section to tap a target. Keep the app open until listening starts, or tap Stop & listen to hear what’s ready.", 16, muted))
             gap(10)
             addView(label("Use the slider to jump between paragraphs. Minimize with − and end with ×. Turn off MITA Reader in Accessibility to remove the bubble.", 16, muted))
             gap(18)

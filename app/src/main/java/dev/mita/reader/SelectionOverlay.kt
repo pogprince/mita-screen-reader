@@ -29,8 +29,10 @@ internal class SelectionOverlay(private val ctx: ReaderService, items: List<Targ
                 && items.any { it.kind == Kind.SECTION }) dragging = true
             return dragging
         }
+        override fun performClick(): Boolean = super.performClick()
+
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (!dragging) return super.onTouchEvent(event)
+            if (!dragging) return if (event.actionMasked == MotionEvent.ACTION_UP) performClick() else true
             if (event.actionMasked == MotionEvent.ACTION_UP)
                 band(items, from, event.rawY.toInt())?.let(choose)
             return true
