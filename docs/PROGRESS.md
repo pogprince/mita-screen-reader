@@ -175,3 +175,13 @@ Offline tests, assembly and lint passed for this change, including speech-only p
 - Next check on device is the original passage in the same app. Listen for omitted or reordered words, especially around parentheses and links. If it still fails, the app name and whether the same words are affected each time will help distinguish ordering and voice issues. Do not request private reading material.
 
 Offline assembly and lint passed. All 75 tests passed, zero skipped. Verified signature, alignment, unchanged permissions, packaged house drawable and same signer as Player 5. MITA-Reader-Player-6.apk SHA-256 `41a8b98ddd15c5efd8fd66ecdd0e7911417e6445de477533ba8f94a61484cebb`. The original specification remains byte-for-byte unchanged.
+
+# V0.2 — Contextual & Vision Reader
+
+The owner authorized [the attached handoff](SPEC-V0.2.md), preserved byte for byte. V0.1 remains available in SPEC.md. Continue on capture-v0.2.
+
+## M0 — baseline checkpoint
+
+- Tag reader-v0.1-player6 and work at f8a42185180a034e92e4f14a59b3b080976edbbd. Original signed /workspace/shared/downloads/MITA-Reader-Player-6.apk and matching -source.zip preserved. Hash verified against Player 6 above. Package dev.mita.reader, version 10, min API 33, compile and target 35, JDK 17, AGP 8.9.2, Kotlin 2.1.20. Retain prepared signing environment outside Git. Certificate SHA-256 1929c57b68b76ad4fe5b1cdd341bc3c123302b41a9997d7e4ada52b781a14cc3. Only media and foreground service permissions in baseline. No runtime third-party dependencies.
+- Offline Gradle test, assembly and lint succeeded. 75 tests passed, no skips. Use the Player 1 build instructions above. Owner confirmed ChatGPT long answer in M0.3, Firefox in Player 3, pace and bubble in Player 5. Player 6 regression on phone still unconfirmed. No connected handset, USB or KVM. No current ChatGPT, X or Chrome tree dumps or device version evidence. Do not assume labels or view IDs are stable.
+- M1 extend Panel and ReaderService for launcher and selection, derive constrained samples from WindowProbe. Reuse Scan, Probe and player. Require container evidence or visibly bounded selection. Do not fall through to the whole page. M2 add short explicit Android local speech sessions, a strict parser and the shared selection path. M3 use source labels and omission markers first, measure model feasibility before any heavyweight runtime. No phone recognition assets, visual model size, latency, accuracy or energy measurements are available here. M4 verify tests, signature, recovery and document device checks.
