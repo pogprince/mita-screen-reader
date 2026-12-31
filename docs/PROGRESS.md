@@ -1,6 +1,10 @@
 # MITA Reader handoff
 
-## Plan and current gate
+## Current status
+
+**V0.2 Preview 1 is ready for the first S23 Ultra check.** See [V0.2 milestones](#v02--contextual--vision-reader) and [phone checklist](DEVICE-CHECK.md). The new modes are experimental. No V0.2 results from the phone yet. Earlier release notes below are historical.
+
+## Original V0.1 plan
 
 1. **M0 in progress** — inspect the real ChatGPT accessibility tree on demand, prove viewport start, bounded scroll and continuity on repeated samples, evaluate exclusion of visuals and code, and test installed speech across app switch and lock. Compare a known long answer on the owner's Samsung Galaxy S23 Ultra. Stop for the owner's results. If unreliable, diagnose accessible bounds/semantics and revisit feasibility before expanding scope.
 2. M1 after validation — production extraction contract, direct versus scrolling strategy, normalization, cancellation, omissions and completion states (A02–A06).
@@ -210,3 +214,19 @@ M2 debug assembly and all 83 tests passed. The selection touch warning is resolv
 - Use at most two OCR lines with confidence at least 0.8, or one general label at least 0.9 when appropriate. This cannot establish chart trends, identities, causality or diagram relationships. The reader may use such context from a real source description. No claims about accuracy, latency, battery, peak memory, secure-window results or speech on the S23 Ultra. Numerical elapsed time and process PSS after the latest explicit check are visible in MITA Reader until process exit. PSS is an app-wide snapshot, not peak or model-specific memory. Physical measurements and comparison with source labels are required before choosing a captioning model. I02 remains open.
 
 M3 offline build, lint and 88 tests succeeded including ordered visual references through overlapping screens, caption deduplication, confidence thresholds, omission, expired budgets and interruption. This tests synthetic evidence, not a model on device. The universal trial package was about 95 MiB. The target arm64 build is about 35.4 MiB, including 22,053,680 bytes of native libraries, 1,486,803 bytes of Latin OCR assets and 3,042,638 bytes of image label assets. Lint notes ChromeOS ABI coverage and three AndroidX style suggestions. These do not affect the ARM64 Samsung personal build.
+
+## M4 — Preview 1 delivery and remaining validation
+
+Build from capture-v0.2 with the [README instructions](../README.md#development). Use the prepared JDK and writable Java home. The original APK, preview and recovery files are under /workspace/shared/downloads. Install the preview over Player 6 with the [phone instructions](DEVICE-CHECK.md). The source archive is a git archive of the delivery commit and excludes keys, local paths from local.properties and build outputs.
+
+| File | Version code | SHA-256 |
+|---|---|---|
+| MITA-Reader-Player-6.apk | 10 | 41a8b98ddd15c5efd8fd66ecdd0e7911417e6445de477533ba8f94a61484cebb |
+| MITA-Reader-v0.2-Preview-1.apk | 11 | 82a23d6b46613bd2b7c5878249dd6b7921cf49829546bf95d5d075d098278006 |
+| MITA-Restore-Player-6.apk | 12 | b3bfb0922b2cf72521f8ee47ce477428d9fa14c46d40850ab7d382ce5c1c1186 |
+
+- All three APKs pass apksigner v2 verification and zipalign. The package and signer match M0. The clean preview is 37,107,569 bytes, ARM64, SDK 33–35 minimum/target. The merged permissions are RECORD_AUDIO, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK and a signature-only AndroidX receiver permission. No internet or network-state permission. Accessibility enables window content, gestures and screenshots. No new storage access. Verify actual permissions and background behavior on the phone.
+- Recovery was built separately from a git archive of reader-v0.1-player6, changing only app/build.gradle versionCode to 12 and versionName to 0.1-player.6-restore, using the existing signing environment and ./gradlew --offline assembleDebug. Install it via Update only when needed. The original v10 APK cannot normally replace v11. Once on v12, v11 cannot be installed as an update. **Next preview must use versionCode 13 or higher.** No physical installation or rollback has been attempted.
+- M4 tightened visual cancellation when source validation fails and prioritized a more specific accessible chart or diagram role over a generic image widget. Added service launcher dismissal, rejected microphone permission with a late callback, ineligible image and adjacent X post tests. The synthetic page [MITA-Visual-Check.html](MITA-Visual-Check.html) embeds its own SVGs, no scripts or requests. Its chart shows 10, 20 and 30 library visits in January, February and March respectively. The visual pipeline must not infer those values from the fixture or from a mere label.
+- Clean offline Gradle run with clean testDebugUnitTest assembleDebug lintDebug and -PuiTests passed 92 tests with zero skips, failures or errors. Lint has zero errors and four warnings (ChromeOS x86_64 support, native Switch and two KTX edit suggestions). The 75 baseline tests remain included. No device was connected in adb devices.
+- Pending physical checks cover R01–R04 (update, legacy Firefox/ChatGPT continuity, Player 6 punctuation/order retest, transport, locking and interruptions), C01–C05 (long and ambiguous selection in real ChatGPT, X, Chrome, changed windows and stale items), V01–V02 (US English engine and mic lifecycle in airplane mode), I01–I04 and P01–P02 (ordered visuals, privacy, protected captures, cancellation, output quality and resource costs). No claim of full V0.2 acceptance. Start with a single ChatGPT response. Record app/OS versions and outcomes without private content. If only orange blocks are available, investigate actual accessible roles and continuity before widening any selection. Compare a public photo and the known chart on device, including cold/warm elapsed time, memory and energy, before deciding whether a stronger local model is practical. Automatic threads, reverse seeking to hidden starts, full visual reasoning and cloud services are unavailable.

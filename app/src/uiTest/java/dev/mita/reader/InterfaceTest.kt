@@ -141,4 +141,55 @@ class InterfaceTest {
         service.begin(").\n\n...\n\n[ ]", { fail("Unexpected playback") }, { message = it })
         assertEquals("No words to read", message)
     }
+
+    @Test fun dismissLauncherDoesNotStartAReadingOrMicrophone() {
+        val controller = Robolectric.buildService(ReaderService::class.java).create()
+        val service = controller.get()
+        ReaderService::class.java.getDeclaredMethod("onServiceConnected").apply {
+            isAccessible = true
+        }.invoke(service)
+        fun field(name: String) = ReaderService::class.java.getDeclaredField(name).apply {
+            isAccessible = true
+        }.get(service)
+        val root = Panel::class.java.getDeclaredField("container").apply {
+            isAccessible = true
+        }.get(field("panel")) as View
+        fun button(name: String) = views(root).single { it.contentDescription == name }
+        button("Open reader. Drag to move.").performClick()
+        button("Read")
+        button("Voice")
+        assertNull(field("task"))
+        assertNull(field("picker"))
+        assertNull(CommandSession.current)
+        button("Dismiss").performClick()
+        button("Open reader. Drag to move.")
+        assertNull(field("task"))
+        assertNull(CommandSession.current)
+        controller.destroy()
+    }
+
+    @Test fun deniedMicrophoneClosesDialogAndRejectsLateResults() {
+        val results = mutableListOf<Command>()
+        CommandSession.current = CommandSession { results.add(it) }
+        val controller = Robolectric.buildActivity(VoiceActivity::class.java).create().start().resume()
+        val activity = controller.get()
+        activity.onRequestPermissionsResult(1, arrayOf(android.Manifest.permission.RECORD_AUDIO),
+            intArrayOf(android.content.pm.PackageManager.PERMISSION_DENIED))
+        assertTrue(activity.isFinishing)
+        assertNull(CommandSession.current)
+        activity.onResults(android.os.Bundle())
+        controller.pause().stop().destroy()
+        assertEquals(listOf(Command.Denied), results)
+    }
+
+    @Test fun ineligibleImageDoesNotRequestCaptureOrAnalysis() {
+        val controller = Robolectric.buildService(ReaderService::class.java).create()
+        val target = Target(Source(1, CHATGPT), Kind.VISUAL, Bounds(10, 50, 350, 400),
+            "image", cropAllowed = false)
+        val vision = LocalVision(controller.get()) { _, _ -> error("Unexpected analysis") }
+        assertNull(vision.analyze(target, Visual("Image omitted.", null, null)) {
+            error("Unexpected window access")
+        })
+        controller.destroy()
+    }
 }

@@ -229,6 +229,13 @@ class ReaderService : AccessibilityService() {
                 }
             } catch (_: InterruptedException) {
                 return@submit
+            } catch (e: Halt) {
+                // A changed source invalidates even the omission announcement.
+                if (e.reason != "Analysis timed out") {
+                    main.post { if (id == generation) reset("Selection changed. Select again.") }
+                    return@submit
+                }
+                null
             } catch (_: Exception) {
                 null
             } catch (_: OutOfMemoryError) {

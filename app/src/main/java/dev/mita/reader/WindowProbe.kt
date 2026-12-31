@@ -143,8 +143,10 @@ internal class WindowProbe(
                 suppressed += item
                 continue
             }
-            val label = marker(role) ?: marker(n.extras.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString().orEmpty())
+            val widget = marker(role)
+            val semantic = marker(n.extras.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString().orEmpty())
                 ?: marker(n.contentDescription?.toString().orEmpty())
+            val label = if (widget == "Image omitted." || widget == null) semantic ?: widget else widget
             if (label != null) {
                 suppressed += item
                 if (!n.isClickable || item.rect.height() > area.height() / 10) {

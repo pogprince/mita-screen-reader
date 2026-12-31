@@ -60,6 +60,22 @@ class TargetsTest {
         assertTrue(candidates(list, Kind.THREAD).isEmpty())
     }
 
+    @Test fun neighboringPostCannotReplaceSelectedPostAfterScroll() {
+        val source = Source(16, "com.twitter.android")
+        val post = TargetRegion(1, Kind.POST, "selected", Bounds(0, 60, 390, 1200))
+        val neighbor = TargetRegion(2, Kind.POST, "other", row(700))
+        val items = targets(source, listOf(
+            Fragment("Selected post", row(75), post),
+            Fragment("Another post", row(700), neighbor)), viewport)
+        assertEquals(2, candidates(items, Kind.POST).size)
+        val tracker = TargetTracker(items.first())
+        val sample = Sample(Frame(source, "Two posts", ""), Move.SWIPE) { true }
+        val first = tracker.constrain(sample, items)
+        assertEquals("Selected post", first.frame.text)
+        assertTrue(first.advance!!.invoke())
+        assertThrows(Halt::class.java) { tracker.constrain(sample, items.drop(1)) }
+    }
+
     @Test fun manualBandNeverSpillsIntoNearbyBlocks() {
         val all = targets(src, listOf(10, 100, 200, 300).map { Fragment("Line $it", row(it), null) }, viewport)
         val selected = band(all, 250, 110)!!
