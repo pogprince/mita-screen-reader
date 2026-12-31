@@ -66,8 +66,8 @@ internal class WindowProbe(
         return source
     }
 
-    private class Entry(val node: Node, val rect: Rect, val parent: Entry?)
-    private data class TextBlock(val rect: Rect, val value: String, val uncertain: Boolean, val link: Boolean = false)
+    private class Entry(val node: Node, val rect: Rect, val parent: Entry?, val order: Int)
+    private class ChildText(val entry: Entry, val raw: String, val block: TextBlock)
 
     private fun Node.action(): Int? {
         val actions = actionList.map { it.id }
@@ -99,7 +99,7 @@ internal class WindowProbe(
                 return
             }
             val rect = node.bounds()
-            val entry = Entry(node, rect, parent)
+            val entry = Entry(node, rect, parent, seen)
             if (node.isVisibleToUser && Rect.intersects(screen, rect)) entries.add(entry)
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { walk(it, entry, depth + 1) }
@@ -121,7 +121,7 @@ internal class WindowProbe(
         if (content != null && !area.intersect(content.rect)) throw Halt("No viewport")
         val blocks = mutableListOf<TextBlock>()
         val suppressed = mutableSetOf<Entry>()
-        val childValues = mutableMapOf<Entry, MutableList<String>>()
+        val descendants = mutableMapOf<Entry, MutableList<ChildText>>()
         var markers = 0
         var located = 0
         var textNodes = 0
@@ -143,7 +143,7 @@ internal class WindowProbe(
             if (label != null) {
                 suppressed += item
                 if (!n.isClickable || item.rect.height() > area.height() / 10) {
-                    blocks += TextBlock(item.rect, label, false)
+                    blocks += TextBlock(item.order, item.rect, label, false)
                     markers++
                 }
             } else candidates += item
@@ -161,23 +161,40 @@ internal class WindowProbe(
             textNodes++
             if (raw.length > MAX_CHARS) throw Halt("Text node limit")
             if (source.packageName == CHATGPT && n.isClickable && raw.length < 35 && !n.isHeading) continue
-            if (childValues[item]?.any { it in raw } == true) continue
+            val children = descendants[item].orEmpty()
+            val overlaps = children.any { it.raw in raw }
             val atEdge = item.rect.top <= area.top + 2 || item.rect.bottom >= area.bottom - 2
+            // Some paragraphs expose just the link again as a child. Only
+            // consider fully visible prose with every direct leaf accounted for.
+            if (overlaps && (item === content || atEdge || !area.contains(item.rect) ||
+                    !(browser || n.className?.toString() == "android.widget.TextView") ||
+                    children.size != n.childCount || children.any {
+                        it.entry.parent !== item || it.entry.node.childCount != 0 ||
+                            it.block.uncertain || !item.rect.contains(it.entry.rect)
+                    })) continue
             val range = if (n.text != null && (atEdge || item.rect.height() >= area.height() / 2 || raw.length > 500)) {
                 visibleRange(n, raw, area, source)
             } else null
             if (range != null) located++
             val value = clean(range ?: raw)
             if (value.isEmpty()) continue
+            if (overlaps) {
+                val leaves = children.asReversed().map { it.block }
+                if (!hasSurroundingProse(value, leaves.map { it.value })) continue
+                blocks.removeAll(leaves.toSet())
+                size -= leaves.sumOf { it.value.length }
+            }
             size += value.length
             if (size > MAX_CHARS) throw Halt("Viewport limit")
-            blocks += TextBlock(item.rect, value, range == null && (atEdge || raw.length > 500), n.isClickable)
+            val block = TextBlock(item.order, item.rect, value,
+                range == null && (atEdge || raw.length > 500), n.isClickable)
+            blocks += block
+            val child = ChildText(item, raw, block)
             generateSequence(item.parent) { it.parent }.forEach {
-                childValues.getOrPut(it) { mutableListOf() }.add(raw)
+                descendants.getOrPut(it) { mutableListOf() }.add(child)
             }
         }
-        val ordered = blocks.distinctBy { it.rect to it.value }
-            .sortedWith(compareBy({ it.rect.top }, { it.rect.left }))
+        val ordered = readingOrder(blocks, browser)
         val action = content?.node?.action()
         val scroll = when {
             content == null -> "no scroller"

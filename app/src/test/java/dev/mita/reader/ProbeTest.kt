@@ -115,4 +115,24 @@ class ProbeTest {
         }
         assertEquals(input, output.toString())
     }
+
+    @Test fun retainProseWhenAChildOnlyContainsTheInlineLink() {
+        assertTrue(hasSurroundingProse("Open the guide before continuing.", listOf("guide")))
+        assertTrue(hasSurroundingProse("Try red or blue today.", listOf("red", "blue")))
+        assertFalse(hasSurroundingProse("Open the guide.", listOf("Open the", "guide")))
+        assertFalse(hasSurroundingProse("red then blue", listOf("blue", "red")))
+        assertFalse(hasSurroundingProse("red then blue", listOf("red", "red")))
+        assertFalse(hasSurroundingProse("red then blue", listOf("red", "missing")))
+    }
+
+    @Test fun detachedClosingPunctuationIsNotAWordOrProofOfContinuity() {
+        assertNull(continuation("Earlier text ) ] .", ") ] . Something else"))
+        assertNull(continuation("Earlier text here ) .", "here ) . Something else"))
+        assertEquals("\n\n). More", continuation("Open the example", "Open the example\n\n). More"))
+        val split = "Read the full example (including all the steps\n\n)."
+        val combined = "(including all the steps)."
+        val tail = "\n\nThen open the guide\n\n)."
+        assertEquals(tail, continuation(split, combined + tail))
+        assertEquals(tail, continuation(combined, "(including all the steps\n\n)\n\n." + tail))
+    }
 }

@@ -41,11 +41,28 @@ internal fun marker(role: String): String? {
     }
 }
 
+private val wordContent = Regex("""[\p{L}\p{N}]""")
+internal fun hasWords(text: String) = wordContent.containsMatchIn(text)
+
+// Web links and styled spans can leave closing punctuation in its own
+// accessibility node on only one of the two screens. Match it as part of
+// the preceding word while retaining the exact source position for appending.
+private val overlapPiece = Regex("""\S++(?:\s++[)\]}.!?,;:]++(?=\s|$))*+""")
+private val spacing = Regex("""\s+""")
+private data class Piece(val value: String, val end: Int)
+private fun pieces(text: String, pattern: Regex) = pattern.findAll(text).map {
+    Piece(if (pattern === words) it.value else it.value.replace(spacing, ""), it.range.last + 1)
+}.toList()
+
 // Adjacent viewports only. KMP computes the longest suffix that starts the next page.
 // Do not guess across gaps, a one-word coincidence or a repeated ambiguous anchor.
 internal fun continuation(previous: String, next: String): String? {
-    val a = words.findAll(previous).map { it.value }.toList()
-    val b = words.findAll(next).toList()
+    return matchTail(previous, next, words) ?: matchTail(previous, next, overlapPiece)
+}
+
+private fun matchTail(previous: String, next: String, pattern: Regex): String? {
+    val a = pieces(previous, pattern).map { it.value }
+    val b = pieces(next, pattern)
     if (a.isEmpty() || b.isEmpty()) return null
     val prefix = IntArray(b.size)
     for (i in 1 until b.size) {
@@ -63,6 +80,7 @@ internal fun continuation(previous: String, next: String): String? {
     }
     if (matched == b.size) return ""
     if (matched < 3 || prefix[matched - 1] >= 3) return null
+    if (b.subList(0, matched).count { hasWords(it.value) } < 3) return null
     val anchor = a.takeLast(matched).joinToString(" ")
     fun unique(tokens: List<String>): Boolean {
         val line = " " + tokens.joinToString(" ") + " "
@@ -71,7 +89,7 @@ internal fun continuation(previous: String, next: String): String? {
     }
     if (!unique(a) || !unique(b.map { it.value })) return null
     // Keep the actual separator after the overlap. A scroll can end mid-sentence.
-    return next.substring(b[matched - 1].range.last + 1)
+    return next.substring(b[matched - 1].end)
 }
 
 internal class Probe(private val source: Source) {

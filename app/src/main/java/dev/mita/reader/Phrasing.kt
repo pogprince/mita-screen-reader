@@ -8,12 +8,9 @@ private const val CLOSERS = "\"'”’)]}"
 private val dangling = Regex("""(?i)(?:\b(?:the|a|an|and|or|but|to|of|with|for|from|your|by)|[,;—])$""")
 private val leadingPunctuation = Regex("""^[,.;:!?](?:\s|$)""")
 
-private val wordContent = Regex("""[\p{L}\p{N}]""")
 private val brackets = Regex("""[()\[\]{}（）【】]""")
 private val spaces = Regex("""[\s\u00a0]+""")
 private val detachedStop = Regex(""" ([.,!?;:])(?=\s|$)""")
-
-internal fun hasWords(text: String) = wordContent.containsMatchIn(text)
 
 // Some engines speak a standalone ")." as two words. Keep sentence marks
 // attached to prose and separate words that touched opposite sides of a bracket.
