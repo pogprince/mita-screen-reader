@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'org.jetbrains.kotlin.android' version '2.1.20'
+}
+
+android {
+    namespace 'dev.mita.reader'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'dev.mita.reader'
+        minSdk 33
+        // Personal S23 Ultra build. Avoid bundling three unused native architectures.
+        ndk { abiFilters "arm64-v8a" }
+        targetSdk 35
+        versionCode 11
+        versionName '0.2-preview.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.mlkit:text-recognition:16.0.1"
+    implementation "com.google.mlkit:image-labeling:17.0.9"
+    testImplementation 'junit:junit:4.13.2'
+}
+
+// Optional framework simulations. Neither Robolectric nor its Android runtime ships in the APK.
+if (project.hasProperty('uiTests')) {
+    android.testOptions.unitTests.includeAndroidResources = true
+    android.sourceSets.test.java.srcDir('src/uiTest/java')
+    dependencies {
+        testImplementation 'org.robolectric:robolectric:4.14.1'
+    }
+}

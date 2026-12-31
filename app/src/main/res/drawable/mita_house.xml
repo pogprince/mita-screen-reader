@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp" android:height="56dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <!-- House mark from the owner's MITA logo, without the small wordmark. -->
+    <path android:fillColor="#F8F3EF" android:strokeColor="#D9CFC7" android:strokeWidth="1"
+        android:pathData="M28,0.5a27.5,27.5 0,1 1,0 55a27.5,27.5 0,1 1,0 -55Z"/>
+    <path android:fillColor="#FB8577"
+        android:pathData="M11,41.6V24.5Q11,23.5 11.9,22.8L26.25,11.3Q28,9.9 29.75,11.3L44.1,22.8Q45,23.5 45,24.5V41.6Q45,42.6 44,42.6H37.2V28.5Q37.2,26.7 35.8,27.8L29.05,33.45Q28,34.35 26.95,33.45L20.2,27.8Q18.8,26.7 18.8,28.5V42.6H12Q11,42.6 11,41.6Z"/>
+    <path android:fillColor="#369377"
+        android:pathData="M24.6,42.6V38.45Q24.6,36.15 26.9,36.15H29.1Q31.4,36.15 31.4,38.45V42.6Z"/>
+</vector>
