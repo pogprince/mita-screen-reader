@@ -2,6 +2,7 @@ package dev.mita.reader
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
@@ -10,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -28,6 +30,17 @@ class InterfaceTest {
         assertTrue(all.filterIsInstance<TextView>().any { it.text.contains("browser") })
     }
 
+    @Test fun voiceSettingsOpensSystemPageWithoutPassingAnyText() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val button = views(activity.window.decorView).single { it.contentDescription == "Open voice settings" }
+        assertTrue(button.performClick())
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals("com.android.settings.TTS_SETTINGS", intent.action)
+        assertEquals("com.android.settings", intent.`package`)
+        assertNull(intent.extras)
+        assertNull(intent.data)
+    }
+
     @Test fun bubbleToCompactPlayerAndBack() {
         val service = Robolectric.buildService(ReaderService::class.java).create().get()
         val panel = Panel(service)
@@ -38,9 +51,17 @@ class InterfaceTest {
             val button = views(root).first { it.contentDescription?.toString()?.startsWith(name) == true }
             assertTrue(button.performClick())
         }
+        fun assertHouse(title: String) {
+            val house = views(root).filterIsInstance<ImageView>().single {
+                it.contentDescription?.toString()?.startsWith(title) == true
+            }
+            assertEquals(R.drawable.mita_house, shadowOf(house.drawable).createdFromResId)
+            assertNull(house.colorFilter)
+        }
         var clicked = false
         panel.idle { clicked = true }
         assertTrue(root.measuredHeight >= 100)
+        assertHouse("Read from here")
         tap("Read from here")
         assertTrue(clicked)
         panel.collecting(0, {}, {})
@@ -57,6 +78,7 @@ class InterfaceTest {
         assertEquals("1×", rates.single { it.isSelected }.text.toString())
         tap("Collapse")
         assertTrue(views(root).none { it is SeekBar })
+        assertHouse("Expand player")
         tap("Expand player")
         assertEquals(2, views(root).filterIsInstance<SeekBar>().single().progress)
         tap("End reading")

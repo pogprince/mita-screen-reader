@@ -11,6 +11,9 @@ internal class SpeechQueue(private val reading: Reading) {
     private var paragraph = 0
     private var cursor = 0
     private var sequence = 0
+    private var started: String? = null
+    private var completedOnce = false
+    private var reportsWords = false
     private val pending = ArrayDeque<Part>()
     val finished get() = paragraph == reading.paragraphs.size && pending.isEmpty()
 
@@ -28,30 +31,36 @@ internal class SpeechQueue(private val reading: Reading) {
     fun mark(id: String, offset: Int): Boolean {
         val part = pending.firstOrNull() ?: return false
         if (id != part.id || part.token != reading.generation) return false
+        started = id
+        if (offset > 0) reportsWords = true
         reading.entered(part.token, part.paragraph, part.start + offset.coerceIn(0, part.text.lastIndex))
         return true
     }
 
-    // Some offline engines never provide word callbacks. Their next phrase is
-    // submitted on completion. Otherwise prefetch only near the last word.
-    fun nearEnd(): Boolean {
+    // Queue at most one successor. Learn whether this engine reports word
+    // positions during the first phrase. If not, prepare on subsequent starts
+    // instead of leaving the engine idle between every pair of utterances.
+    fun canPrefetch(): Boolean {
         val part = pending.singleOrNull() ?: return false
+        if (started != part.id) return false
+        if (!reportsWords) return completedOnce
         return reading.state.index == part.paragraph &&
-            reading.offset > part.start && part.start + part.text.length - reading.offset <= 10
+            reading.offset > part.start && part.start + part.text.length - reading.offset <= 24
     }
 
     fun complete(id: String): Boolean {
         if (pending.firstOrNull()?.id != id) return false
         pending.removeFirst()
+        completedOnce = true
         return true
     }
 
     fun next(engineLimit: Int): Part? {
         if (!reading.state.playing || paragraph >= reading.paragraphs.size) return null
-        if (pending.isNotEmpty() && !nearEnd()) return null
+        if (pending.isNotEmpty() && !canPrefetch()) return null
         val text = reading.paragraphs[paragraph]
         val start = cursor
-        cursor = chunkEnd(text, start, minOf(engineLimit, 76))
+        cursor = chunkEnd(text, start, minOf(engineLimit, 360), target = 90)
         val part = Part((++sequence).toString(), reading.generation, paragraph, start,
             text.substring(start, cursor), reading.state.speed * BASE_SPEECH_RATE)
         pending.addLast(part)

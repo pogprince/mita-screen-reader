@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechQueueTest {
-    private val reply = (1..120).joinToString(" ") { "Word$it" }
+    private val reply = (1..360).joinToString(" ") { "Word$it" }
     private val reading = Reading(reply, 1f)
     private val queue = SpeechQueue(reading)
 
@@ -16,7 +16,7 @@ class SpeechQueueTest {
         assertEquals(expected, rates)
     }
 
-    @Test fun continuousRateTapsKeepAdvancingEvenWithoutWordCallbacks() {
+    @Test fun continuousRateTapsKeepAdvancing() {
         val spoken = StringBuilder()
         var taps = 0
         while (!queue.finished) {
@@ -39,12 +39,67 @@ class SpeechQueueTest {
         assertEquals(reply, spoken.toString())
     }
 
+    @Test fun normalSentencesFlowPastTheOldCutoffWithPunctuationIntact() {
+        val question = "“Have you ever noticed how much easier a story is to follow when the narrator lets the whole thought finish, even after a comma?” "
+        val answer = "Yes! It's much easier."
+        val parts = SpeechQueue(Reading(question + answer, 1f))
+        val first = parts.next(4000)!!
+        assertEquals(question, first.text)
+        parts.complete(first.id)
+        assertEquals(answer, parts.next(4000)!!.text)
+    }
+
+    @Test fun anEngineWithoutWordCallbacksGetsOnlyOnePhraseAhead() {
+        val parts = SpeechQueue(Reading("First.\n\nSecond.\n\nThird.\n\nLast.", 1f))
+        val first = parts.next(4000)!!
+        parts.mark(first.id, 0)
+        assertFalse(parts.canPrefetch())
+        parts.complete(first.id)
+        val second = parts.next(4000)!!
+        assertNull(parts.next(4000))
+        parts.mark(second.id, 0)
+        assertTrue(parts.canPrefetch())
+        val third = parts.next(4000)!!
+        assertEquals("Third.", third.text)
+        assertNull(parts.next(4000))
+        parts.complete(second.id)
+        assertNull(parts.next(4000))
+        parts.mark(third.id, 0)
+        val last = parts.next(4000)!!
+        assertEquals("Last.", last.text)
+        parts.complete(third.id)
+        parts.complete(last.id)
+        assertTrue(parts.finished)
+    }
+
+    @Test fun fragmentedInlineTextFlowsTogetherAndParagraphsStaySeekable() {
+        val document = Reading("Overview\n\nOpen the\n\nprivacy settings\n\n, then tap the switch\n\n.\n\nNext steps", 1f)
+        assertEquals(listOf("Overview", "Open the privacy settings, then tap the switch.", "Next steps"),
+            document.paragraphs)
+        document.change(target = 2)
+        val parts = SpeechQueue(document)
+        parts.reset()
+        assertEquals("Next steps", parts.next(4000)!!.text)
+    }
+
+    @Test fun smallEngineLimitsStillPreserveContent() {
+        val parts = SpeechQueue(Reading(reply, 1f))
+        val result = StringBuilder()
+        while (!parts.finished) {
+            val part = parts.next(45)!!
+            assertTrue(part.text.length in 1..45)
+            result.append(part.text)
+            parts.complete(part.id)
+        }
+        assertEquals(reply, result.toString())
+    }
+
     @Test fun newestRateWinsAtNextSubmissionAndPrefetchNeverReplays() {
         val part = queue.next(4000)!!
         queue.mark(part.id, 10)
         reading.change(speed = 1.25f)
         reading.change(speed = 2f)
-        assertFalse(queue.nearEnd())
+        assertFalse(queue.canPrefetch())
         queue.mark(part.id, part.text.length - 5)
         val ahead = queue.next(4000)!!
         assertEquals(2.5f, ahead.engineRate)

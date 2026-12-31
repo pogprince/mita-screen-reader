@@ -71,7 +71,7 @@ internal class SpeechPlayer(
             val before = reading.state
             if (!queue.mark(id, start)) return@post
             if (before != reading.state) update(reading.state)
-            if (queue.nearEnd()) fillQueue()
+            if (queue.canPrefetch()) fillQueue()
         }
     }
 

@@ -5,12 +5,40 @@ import java.util.Locale
 private val title = Regex("""(?i)\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|e\.g|i\.e|[a-z])\.$""")
 private const val CLOSERS = "\"'”’)]}"
 
+private val dangling = Regex("""(?i)(?:\b(?:the|a|an|and|or|but|to|of|with|for|from|your|by)|[,;—])$""")
+private val leadingPunctuation = Regex("""^[,.;:!?](?:\s|$)""")
+
+// A link, emphasis or punctuation can have its own accessibility node. Rejoin
+// clear continuations for speech without altering the captured document.
+internal fun speechParagraphs(text: String): List<String> {
+    val paragraphs = mutableListOf<String>()
+    val current = StringBuilder()
+    for (block in text.split(Regex("""\n[ \t]*\n+"""))) {
+        val line = block.trim()
+        if (line.isEmpty()) continue
+        if (current.isNotEmpty()) {
+            when {
+                leadingPunctuation.containsMatchIn(line) -> Unit
+                line.first().isLowerCase() && dangling.containsMatchIn(current.takeLast(16)) ->
+                    current.append(' ')
+                else -> {
+                    paragraphs.add(current.toString())
+                    current.clear()
+                }
+            }
+        }
+        current.append(line)
+    }
+    if (current.isNotEmpty()) paragraphs.add(current.toString())
+    return paragraphs
+}
+
 // Keep related sentences together. Only fall back to a weaker boundary if a
 // whole paragraph or sentence won't fit. The returned chunks preserve every character.
-internal fun chunkEnd(text: String, start: Int, limit: Int): Int {
+internal fun chunkEnd(text: String, start: Int, limit: Int, target: Int = limit): Int {
     require(limit >= 2)
     val end = minOf(text.length, start + limit)
-    if (end == text.length) return end
+    if (end == text.length && end - start <= target) return end
     var paragraph = -1
     var sentence = -1
     var clause = -1
@@ -39,7 +67,10 @@ internal fun chunkEnd(text: String, start: Int, limit: Int): Int {
             }
             ',', ':', ';', '—', '–' -> clause = i
         }
+        // A target is a chance to apply speed changes, never a forced pause.
+        if (sentence >= start + target) return sentence
     }
+    if (end == text.length) return end
     return when {
         paragraph >= start + limit / 2 -> paragraph
         sentence > start -> sentence

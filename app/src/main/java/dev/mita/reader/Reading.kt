@@ -11,7 +11,7 @@ internal data class PlayerState(val index: Int, val total: Int, val playing: Boo
 
 // Paragraph indices are local to the session. Never serialize the document.
 internal class Reading(text: String, speed: Float) {
-    val paragraphs = text.split(Regex("""\n[ \t]*\n+""")).map { it.trim() }.filter { it.isNotEmpty() }
+    val paragraphs = speechParagraphs(text)
     init { require(paragraphs.isNotEmpty()) }
 
     var state = PlayerState(0, paragraphs.size, true, speed.takeIf { it in speeds } ?: DEFAULT_SPEED)

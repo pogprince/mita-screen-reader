@@ -2,6 +2,7 @@ package dev.mita.reader
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -15,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -30,6 +32,20 @@ class MainActivity : Activity() {
         instruction.text = if (enabled)
             "Open the text you want to hear. Tap the floating reader icon to start from here."
         else "In Accessibility, open Installed apps, choose MITA Reader and turn it on."
+    }
+
+    private fun openVoiceSettings() {
+        // Samsung and stock Android commonly expose this settings page.
+        val intent = Intent("com.android.settings.TTS_SETTINGS").setPackage("com.android.settings")
+        try {
+            startActivity(intent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Some Android builds have no public shortcut.
+        } catch (_: SecurityException) {
+            // The manufacturer can restrict direct access.
+        }
+        Toast.makeText(this, "Search phone Settings for Text-to-speech", Toast.LENGTH_LONG).show()
     }
 
     private fun LinearLayout.card(color: Int, body: LinearLayout.() -> Unit) {
@@ -97,6 +113,14 @@ class MainActivity : Activity() {
                 addView(toggle)
                 gap(4)
                 addView(mode)
+            }
+            gap(14)
+            card(Color.WHITE) {
+                addView(label("Reading voice", 18, INK, true).apply { isAccessibilityHeading = true })
+                gap(6)
+                addView(label("Compare the voices on your phone. Choose a preferred engine with an offline English voice. This changes the phone’s default for other apps too.", 15, muted))
+                gap(12)
+                addView(pill("Open voice settings", SEA, Color.WHITE, ::openVoiceSettings))
             }
             gap(22)
             addView(label("Using the bubble", 19, INK, true).apply { isAccessibilityHeading = true })
