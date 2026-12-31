@@ -2,7 +2,7 @@ package dev.mita.reader
 
 // Player state and preferences use multiples of MITA's normal listening pace.
 // Convert once when preparing a phrase for the Android speech engine.
-private const val BASE_SPEECH_RATE = 1.5f
+private const val BASE_SPEECH_RATE = 1.25f
 
 internal class SpeechQueue(private val reading: Reading) {
     internal class Part(val id: String, val token: Int, val paragraph: Int,

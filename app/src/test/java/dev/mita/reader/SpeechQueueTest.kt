@@ -9,7 +9,7 @@ class SpeechQueueTest {
     private val queue = SpeechQueue(reading)
 
     @Test fun eachPresetUsesTheNewBaselineExactlyOnce() {
-        val expected = listOf(1.5f, 1.875f, 2.25f, 3f)
+        val expected = listOf(1.25f, 1.5625f, 1.875f, 2.5f)
         val rates = speeds.map { speed ->
             SpeechQueue(Reading(reply, speed)).next(4000)!!.engineRate
         }
@@ -23,7 +23,7 @@ class SpeechQueueTest {
             val part = requireNotNull(queue.next(4000))
             assertTrue(queue.mark(part.id, 0))
             assertEquals(spoken.length, part.start)
-            assertEquals(reading.state.speed * 1.5f, part.engineRate)
+            assertEquals(reading.state.speed * 1.25f, part.engineRate)
             repeat(17) {
                 reading.change(speed = speeds[++taps % speeds.size])
                 assertTrue(queue.contains(part.id))
@@ -47,7 +47,7 @@ class SpeechQueueTest {
         assertFalse(queue.nearEnd())
         queue.mark(part.id, part.text.length - 5)
         val ahead = queue.next(4000)!!
-        assertEquals(3f, ahead.engineRate)
+        assertEquals(2.5f, ahead.engineRate)
         assertEquals(part.text.length, ahead.start)
         reading.change(speed = 1.5f)
         assertNull(queue.next(4000))
@@ -56,7 +56,7 @@ class SpeechQueueTest {
         assertTrue(queue.mark(ahead.id, 0))
         assertTrue(queue.complete(ahead.id))
         val next = queue.next(4000)!!
-        assertEquals(2.25f, next.engineRate)
+        assertEquals(1.875f, next.engineRate)
         assertEquals(part.text.length + ahead.text.length, next.start)
     }
 
@@ -73,7 +73,7 @@ class SpeechQueueTest {
         val next = parts.next(4000)!!
         assertFalse(parts.complete(first.id))
         assertEquals("Second paragraph", next.text)
-        assertEquals(2.25f, next.engineRate)
+        assertEquals(1.875f, next.engineRate)
         assertTrue(parts.complete(next.id))
         assertTrue(parts.finished)
     }

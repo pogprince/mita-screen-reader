@@ -145,15 +145,15 @@ internal class Panel(private val ctx: ReaderService) {
         slider = null
     }
 
+    private fun house(size: Int, title: String, tap: () -> Unit) = ImageView(ctx).apply {
+        setImageResource(R.drawable.mita_house)
+        layoutParams = LinearLayout.LayoutParams(ctx.dp(size), ctx.dp(size))
+        action(title, Color.TRANSPARENT, tap)
+    }
+
     fun idle(scan: () -> Unit) {
         clear()
-        val bubble = ImageView(ctx).apply {
-            setImageResource(R.drawable.reader_icon)
-            adjustViewBounds = true
-            minimumHeight = ctx.dp(56)
-            action("Read from here. Drag to move.", INK, scan)
-        }
-        show(bubble, 56)
+        show(house(56, "Read from here. Drag to move.", scan), 56, Color.TRANSPARENT)
     }
 
     fun notice(message: String, buttons: List<Pair<String, () -> Unit>>) {
@@ -232,7 +232,7 @@ internal class Panel(private val ctx: ReaderService) {
                 gravity = Gravity.CENTER
                 val padding = ctx.dp(4)
                 setPadding(padding, padding, padding, padding)
-                addView(icon(R.drawable.reader_icon, "Expand player", ::toggleSize).apply { clearColorFilter() })
+                addView(house(48, "Expand player", ::toggleSize))
                 gap(4)
                 addView(playButton())
                 gap(4)

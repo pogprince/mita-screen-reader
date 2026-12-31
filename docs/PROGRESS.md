@@ -139,3 +139,11 @@ The owner found Player 3's default too fast and requested 1× at the original 1.
 Use a separate relative_speed key so the old absolute speed of 2 cannot be mistaken for the new maximum. Upgrades start at 1× and subsequent selections persist. Cross-app permission preferences are unchanged. Test on the S23 Ultra for a comfortable default, forward progress across taps and a remembered choice on the next reading.
 
 Verified with offline Gradle assembly, lint and 62 passing tests, zero skipped. The tests include all four requested engine rates, rapid changes, the Android 15 player labels and an upgrade from the legacy saved 2× with subsequent relative speed persistence. Lint found no issues. Verified APK alignment, v2 signature, same certificate as Player 3 and unchanged permissions. MITA-Reader-Player-4.apk SHA-256 `45926e1be2c33da1b0b53d94a23bc4583cbbb33b647ebad7c26fb725923c1430`. Actual audio on the phone remains to be checked.
+
+## Player 5 — MITA House and listening pace (version code 9)
+
+On the S23 Ultra the owner found Player 4's 1× too fast, reported periodic pauses and asked for the supplied MITA House logo. The original graphic was a screenshot with a coral M-shaped house and green doorway above a wordmark. The new Android vector reproduces the house on a cream disc at 56 dp when idle and 48 dp on the collapsed player. The wordmark would be hard to read at this size. The launcher and notification icons are unchanged. The screenshot itself is not stored.
+
+The relative presets and saved choice remain unchanged. The speech engine now receives 1.25, 1.5625, 1.875 and 2.5 respectively for 1×, 1.25×, 1.5× and 2×. Android may round rates. Select 1× if a higher speed was previously saved.
+
+The 62-test offline suite including Android 15 overlay simulations, APK assembly and lint passed for the pace and bubble changes.
