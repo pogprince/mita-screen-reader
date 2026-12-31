@@ -114,6 +114,7 @@ internal class Panel(private val ctx: ReaderService) {
     }
 
     private fun show(view: View, size: Int, fill: Int = INK) {
+        container.visibility = View.VISIBLE
         desiredWidth = size
         container.removeAllViews()
         container.background = ctx.rounded(fill, if (size < 200) 36 else 24)
@@ -151,9 +152,37 @@ internal class Panel(private val ctx: ReaderService) {
         action(title, Color.TRANSPARENT, tap)
     }
 
-    fun idle(scan: () -> Unit) {
+    fun idle(open: () -> Unit) {
         clear()
-        show(house(56, "Read from here. Drag to move.", scan), 56, Color.TRANSPARENT)
+        show(house(56, "Open reader. Drag to move.", open), 56, Color.TRANSPARENT)
+    }
+
+    fun hide() { container.visibility = View.INVISIBLE }
+
+    fun launcher(read: () -> Unit, voice: () -> Unit, dismiss: () -> Unit) {
+        clear()
+        show(ctx.row().apply {
+            val pad = ctx.dp(6)
+            setPadding(pad, pad, pad, pad)
+            flex(ctx.pill("Read", MINT, INK, read))
+            gap(5)
+            flex(ctx.pill("Voice", SEA, Color.WHITE, voice))
+            gap(5)
+            addView(ctx.pill("×", SEA, Color.WHITE, dismiss).apply { contentDescription = "Dismiss" })
+        }, 224)
+    }
+
+    fun manual(read: () -> Unit, select: () -> Unit, back: () -> Unit) {
+        clear()
+        show(ctx.column().apply {
+            val pad = ctx.dp(8)
+            setPadding(pad, pad, pad, pad)
+            addView(ctx.pill("Read from here", MINT, INK, read))
+            gap(5)
+            addView(ctx.pill("Select section", SEA, Color.WHITE, select))
+            gap(5)
+            addView(ctx.pill("Back", SEA, Color.WHITE, back))
+        }, 200)
     }
 
     fun notice(message: String, buttons: List<Pair<String, () -> Unit>>) {

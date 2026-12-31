@@ -22,6 +22,7 @@ class ReaderService : AccessibilityService() {
     private var activePackage: String? = null
     private var task: Future<*>? = null
     private var panel: Panel? = null
+    private var picker: SelectionOverlay? = null
     private var generation = 0L
     private var connection: ServiceConnection? = null
     private var player: PlaybackService? = null
@@ -41,6 +42,7 @@ class ReaderService : AccessibilityService() {
 
     override fun onConfigurationChanged(config: Configuration) {
         super.onConfigurationChanged(config)
+        if (picker != null) reset()
         panel?.reposition()
     }
 
@@ -53,6 +55,8 @@ class ReaderService : AccessibilityService() {
     }
 
     private fun haltScan() {
+        picker?.remove()
+        picker = null
         signal = null
         generation++
         task?.cancel(true)
@@ -74,11 +78,78 @@ class ReaderService : AccessibilityService() {
         player = null
         connection?.let { unbindService(it) }
         connection = null
-        if (message.isEmpty()) panel?.idle(::startScan)
+        if (message.isEmpty()) panel?.idle(::launcher)
         else panel?.notice(message, listOf("Close" to { reset() }))
     }
 
-    private fun startScan() {
+    private fun launcher() {
+        if (player != null || connection != null) return
+        panel?.launcher(::manual, ::voice) { reset() }
+    }
+
+    private fun manual() {
+        haltScan()
+        panel?.manual({ startScan() }, { select(null) }, ::launcher)
+    }
+
+    private fun voice() = reset("Voice commands are not installed in this checkpoint.")
+
+    private fun watchSelection(id: Long, source: Source) {
+        main.postDelayed({
+            if (id == generation && picker != null) {
+                val same = try {
+                    windows.singleOrNull { it.isActive && it.isFocused &&
+                        it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.id == source.window
+                } catch (_: RuntimeException) { false }
+                if (!same) reset() else watchSelection(id, source)
+            }
+        }, 500)
+    }
+
+    private fun select(kind: Kind?, expected: Source? = null) {
+        haltScan()
+        val id = generation
+        val across = prefs.getBoolean(ENABLED, false)
+        panel?.notice("Finding sections…", listOf("Cancel" to { reset() }))
+        main.postDelayed(expire, 45_000)
+        task = worker.submit {
+            try {
+                val window = WindowProbe(this, ScrollSignal(), across)
+                val source = window.identify()
+                if (expected != null && expected != source) throw Halt("Window changed")
+                var options = emptyList<Target>()
+                window.sample(source, { if (Thread.currentThread().isInterrupted) throw InterruptedException() }) {
+                    options = candidates(it, kind)
+                }
+                main.post {
+                    if (id != generation) return@post
+                    when {
+                        options.isEmpty() -> panel?.notice("No clear target. Choose a section manually.",
+                            listOf("Read" to ::manual, "Close" to { reset() }))
+                        kind != null && options.size == 1 && options.first().kind == kind ->
+                            startScan(options.first())
+                        else -> {
+                            panel?.hide()
+                            try {
+                                picker = SelectionOverlay(this, options,
+                                    { if (id == generation) startScan(it) }, { reset() })
+                                watchSelection(id, source)
+                            } catch (_: RuntimeException) {
+                                reset("Could not show selection")
+                            }
+                        }
+                    }
+                }
+            } catch (_: InterruptedException) {
+                return@submit
+            } catch (e: Exception) {
+                val message = (e as? Halt)?.reason ?: "No accessible section"
+                main.post { if (id == generation) reset(message) }
+            }
+        }
+    }
+
+    private fun startScan(target: Target? = null, expected: Source? = target?.source) {
         haltScan()
         val id = generation
         val across = prefs.getBoolean(ENABLED, false)
@@ -96,6 +167,7 @@ class ReaderService : AccessibilityService() {
             val result = try {
                 val window = WindowProbe(this, movement, across)
                 val source = window.identify()
+                if (expected != null && expected != source) throw Halt("Window changed")
                 submit {
                     signal = movement
                     activePackage = source.packageName
@@ -104,7 +176,15 @@ class ReaderService : AccessibilityService() {
                         serviceInfo = info
                     }
                 }
-                Scan(source, { check -> window.sample(source, check) }, SystemClock::elapsedRealtime,
+                val tracker = target?.let(::TargetTracker)
+                Scan(source, { check ->
+                    if (tracker == null) window.sample(source, check)
+                    else {
+                        var available = emptyList<Target>()
+                        val sample = window.sample(source, check) { available = it }
+                        tracker.constrain(sample, available)
+                    }
+                }, SystemClock::elapsedRealtime,
                     moved = movement::consume, committed = { text ->
                         val count = countWords(text)
                         submit {
@@ -120,18 +200,22 @@ class ReaderService : AccessibilityService() {
                 // Framework exceptions can contain source data.
                 Result("Window unavailable. Try again.", "")
             }
-            submit { review(result) }
+            submit { review(result, target, expected) }
         }
     }
 
-    private fun review(result: Result) {
+    private fun review(result: Result, target: Target?, expected: Source?) {
         haltScan()
         if (result.reachedEnd && result.text.isNotBlank()) return begin(result.text)
         val buttons = mutableListOf<Pair<String, () -> Unit>>()
         if (result.text.isNotBlank()) buttons.add("Listen" to { begin(result.text) })
-        buttons.add("Retry" to ::startScan)
+        buttons.add("Retry" to {
+            if (target != null) select(null, target.source) else startScan(expected = expected)
+        })
         buttons.add("Close" to { reset() })
-        val message = if (result.text.isNotBlank()) {
+        val message = if (target != null && result.text.isNotBlank()) {
+            "Partial section · ${countWords(result.text)} words"
+        } else if (result.text.isNotBlank()) {
             "${stopExplanation(result.summary.substringBefore('\n'))}\n${countWords(result.text)} words collected"
         } else result.summary.substringBefore('\n').removePrefix("Partial · ")
         panel?.notice(message, buttons)

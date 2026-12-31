@@ -61,7 +61,19 @@ class InterfaceTest {
         var clicked = false
         panel.idle { clicked = true }
         assertTrue(root.measuredHeight >= 100)
-        assertHouse("Read from here")
+        assertHouse("Open reader")
+        tap("Open reader")
+        assertTrue(clicked)
+        clicked = false
+        var opened = false
+        panel.launcher({ opened = true }, { fail("Unexpected mic") }, { opened = false })
+        tap("Read")
+        assertTrue(opened)
+        panel.manual({ clicked = true }, { fail("Unexpected selection") }, { opened = false })
+        assertFalse(clicked)
+        tap("Back")
+        assertFalse(opened)
+        panel.manual({ clicked = true }, { fail("Unexpected selection") }, {})
         tap("Read from here")
         assertTrue(clicked)
         panel.collecting(0, {}, {})

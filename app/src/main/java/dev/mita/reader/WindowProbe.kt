@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityWindowInfo as Window
 
 internal class Halt(val reason: String) : Exception()
 
+private fun Rect.box() = Bounds(left, top, right, bottom)
 private fun Node.bounds() = Rect().also { getBoundsInScreen(it) }
 private fun Node.blocked(source: Source) = packageName?.toString() != source.packageName || isPassword ||
     isEditable || isTextEntryKey || className?.toString()?.endsWith("EditText") == true ||
@@ -80,7 +81,7 @@ internal class WindowProbe(
     }
 
     // Retain nodes for one sample only. API 33+ manages node recycling.
-    fun sample(source: Source, check: () -> Unit): Sample {
+    fun sample(source: Source, check: () -> Unit, discover: ((List<Target>) -> Unit)? = null): Sample {
         // Avoid sampling an old Compose subtree after a scroll.
         service.clearCache()
         val window = foreground()
@@ -195,6 +196,33 @@ internal class WindowProbe(
             }
         }
         val ordered = readingOrder(blocks, browser)
+        if (discover != null) {
+            val byOrder = entries.associateBy { it.order }
+            val fragments = ordered.mapNotNull { block ->
+                val entry = byOrder.getValue(block.order)
+                val rect = Rect(block.rect)
+                if (!rect.intersect(area)) return@mapNotNull null
+                var region: TargetRegion? = null
+                for (parent in generateSequence(entry) { it.parent }) {
+                    if (parent === content) break
+                    val node = parent.node
+                    val roles = listOfNotNull(node.viewIdResourceName?.substringAfterLast('/'),
+                        node.extras.getCharSequence("AccessibilityNodeInfo.roleDescription")?.toString(),
+                        node.extras.getCharSequence("AccessibilityNodeInfo.chromeRole")?.toString())
+                        .map { it.lowercase().replace(' ', '_').replace('-', '_') }
+                    if (roles.any(::excludedRole)) return@mapNotNull null
+                    val kind = roles.firstNotNullOfOrNull { semanticKind(source.packageName, it) }
+                    if (kind != null && region == null && parent !in excludedParents) {
+                        val key = node.uniqueId ?: node.collectionItemInfo?.let {
+                            if (it.rowIndex >= 0) "row/${it.rowIndex}/${it.columnIndex}" else null
+                        }
+                        region = TargetRegion(parent.order, kind, key, parent.rect.box())
+                    }
+                }
+                Fragment(block.value, rect.box(), region, entry.node.isHeading, entry in suppressed)
+            }
+            discover(targets(source, fragments, area.box()))
+        }
         val action = content?.node?.action()
         val scroll = when {
             content == null -> "no scroller"
