@@ -8,14 +8,36 @@ private const val CLOSERS = "\"'”’)]}"
 private val dangling = Regex("""(?i)(?:\b(?:the|a|an|and|or|but|to|of|with|for|from|your|by)|[,;—])$""")
 private val leadingPunctuation = Regex("""^[,.;:!?](?:\s|$)""")
 
+private val wordContent = Regex("""[\p{L}\p{N}]""")
+private val brackets = Regex("""[()\[\]{}（）【】]""")
+private val spaces = Regex("""[\s\u00a0]+""")
+private val detachedStop = Regex(""" ([.,!?;:])(?=\s|$)""")
+
+internal fun hasWords(text: String) = wordContent.containsMatchIn(text)
+
+// Some engines speak a standalone ")." as two words. Keep sentence marks
+// attached to prose and separate words that touched opposite sides of a bracket.
+private fun speechLine(block: String) = block.replace(brackets, " ")
+    .replace(spaces, " ").trim().replace(detachedStop, "$1")
+
 // A link, emphasis or punctuation can have its own accessibility node. Rejoin
 // clear continuations for speech without altering the captured document.
 internal fun speechParagraphs(text: String): List<String> {
     val paragraphs = mutableListOf<String>()
     val current = StringBuilder()
     for (block in text.split(Regex("""\n[ \t]*\n+"""))) {
-        val line = block.trim()
-        if (line.isEmpty()) continue
+        val cleaned = speechLine(block)
+        if (!hasWords(cleaned)) {
+            // Preserve one detached sentence or clause boundary, never an
+            // utterance consisting of punctuation or a decorative divider.
+            if (current.isNotEmpty() && cleaned.length == 1 &&
+                cleaned[0] in ".,!?:;" && current.last() !in ".,!?:;") {
+                current.append(cleaned)
+            }
+            continue
+        }
+        val line = if (current.isEmpty()) cleaned.replaceFirst(leadingPunctuation, "").trimStart()
+            else cleaned
         if (current.isNotEmpty()) {
             when {
                 leadingPunctuation.containsMatchIn(line) -> Unit

@@ -58,16 +58,23 @@ internal class SpeechQueue(private val reading: Reading) {
     fun next(engineLimit: Int): Part? {
         if (!reading.state.playing || paragraph >= reading.paragraphs.size) return null
         if (pending.isNotEmpty() && !canPrefetch()) return null
-        val text = reading.paragraphs[paragraph]
-        val start = cursor
-        cursor = chunkEnd(text, start, minOf(engineLimit, 360), target = 90)
-        val part = Part((++sequence).toString(), reading.generation, paragraph, start,
-            text.substring(start, cursor), reading.state.speed * BASE_SPEECH_RATE)
-        pending.addLast(part)
-        if (cursor == text.length) {
-            paragraph++
-            cursor = 0
+        while (paragraph < reading.paragraphs.size) {
+            val index = paragraph
+            val text = reading.paragraphs[index]
+            val start = cursor
+            val end = chunkEnd(text, start, minOf(engineLimit, 360), target = 90)
+            cursor = end
+            if (cursor == text.length) {
+                paragraph++
+                cursor = 0
+            }
+            val phrase = text.substring(start, end)
+            if (!hasWords(phrase)) continue
+            val part = Part((++sequence).toString(), reading.generation, index, start,
+                phrase, reading.state.speed * BASE_SPEECH_RATE)
+            pending.addLast(part)
+            return part
         }
-        return part
+        return null
     }
 }

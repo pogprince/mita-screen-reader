@@ -67,6 +67,7 @@ class PlaybackService : Service() {
     }
 
     internal fun begin(text: String, render: (PlayerState) -> Unit, done: (String) -> Unit) {
+        if (!hasWords(text)) return done("No words to read")
         val reading = Reading(text, prefs.getFloat(SPEED, DEFAULT_SPEED))
         document = reading
         changed = render

@@ -132,4 +132,35 @@ class SpeechQueueTest {
         assertTrue(parts.complete(next.id))
         assertTrue(parts.finished)
     }
+
+    @Test fun neverSubmitsBracketNamesOrIsolatedPunctuation() {
+        val text = ").\n\nStart (with the guide\n\n).\n\n[Second] (try).\n\n---\n\nDone\n\n."
+        val parts = SpeechQueue(Reading(text, 1f))
+        val spoken = mutableListOf<String>()
+        while (!parts.finished) {
+            val part = parts.next(4000)!!
+            spoken += part.text
+            parts.complete(part.id)
+        }
+        assertEquals(listOf("Start with the guide.", "Second try.", "Done."), spoken)
+        assertTrue(speechParagraphs("( ).\n\n…\n\n)").isEmpty())
+    }
+
+    @Test fun keepsDecimalsApostrophesAndTheWordsInsideParentheses() {
+        val text = "Don't pay 1.25 twice (including tax). Try red(blue)green ."
+        assertEquals(listOf("Don't pay 1.25 twice including tax. Try red blue green."), speechParagraphs(text))
+    }
+
+    @Test fun punctuationBetweenChunksCannotBecomeAnUtterance() {
+        val parts = SpeechQueue(Reading("Open " + "-".repeat(800) + " now", 1f))
+        val spoken = mutableListOf<String>()
+        while (!parts.finished) {
+            val part = parts.next(50) ?: break
+            assertTrue(hasWords(part.text))
+            spoken += part.text.trim()
+            parts.complete(part.id)
+        }
+        assertEquals(listOf("Open", "now"), spoken)
+        assertTrue(parts.finished)
+    }
 }

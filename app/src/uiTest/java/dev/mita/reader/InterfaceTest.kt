@@ -122,4 +122,11 @@ class InterfaceTest {
             service.release()
         }
     }
+
+    @Test fun punctuationAloneEndsWithoutOpeningThePlayer() {
+        val service = Robolectric.buildService(PlaybackService::class.java).create().get()
+        var message = ""
+        service.begin(").\n\n...\n\n[ ]", { fail("Unexpected playback") }, { message = it })
+        assertEquals("No words to read", message)
+    }
 }
