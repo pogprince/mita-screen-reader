@@ -1,6 +1,6 @@
 <resources>
     <string name="open_settings">Open accessibility settings</string>
-    <string name="service_description">Tap the MITA bubble to choose Read or Voice. Voice uses the microphone only for an explicit offline command. Select section highlights accessible text in ChatGPT or apps you enable. MITA can scroll with short upward swipes. Reading stops collecting when the window changes. Your offline speech engine speaks the temporary text. Close clears it. Turn the service off here to remove the bubble.</string>
+    <string name="service_description">Tap the MITA bubble to choose Read or Voice. Voice uses the microphone only for an explicit offline command. Select section highlights accessible text in ChatGPT or apps you enable. MITA can scroll with short upward swipes. Check uses a temporary app-window screenshot for an explicitly selected image. Reading stops collecting when the window changes. Your offline speech engine speaks the temporary text. Close clears it. Turn the service off here to remove the bubble.</string>
     <string name="across">Read across apps</string>
     <string name="listening">Listening on device…</string>
     <string name="checking">Checking command…</string>

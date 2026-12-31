@@ -27,7 +27,8 @@ private fun Node.blocked(source: Source) = packageName?.toString() != source.pac
 internal class WindowProbe(
     private val service: AccessibilityService,
     private val signal: ScrollSignal,
-    private val acrossApps: Boolean = false
+    private val acrossApps: Boolean = false,
+    private val catalog: VisualCatalog = VisualCatalog()
 ) {
     private var approved: Source? = null
     private val power = service.getSystemService(PowerManager::class.java)
@@ -91,11 +92,13 @@ internal class WindowProbe(
         val screen = root.bounds()
         val entries = mutableListOf<Entry>()
         val excludedParents = mutableSetOf<Entry>()
+        val protectedAreas = mutableListOf<Rect>()
         var seen = 0
         fun walk(node: Node, parent: Entry?, depth: Int) {
             check()
             if (++seen > 1200 || depth > 60) throw Halt("Tree limit")
             if (node.windowId != source.window || node.blocked(source)) {
+                protectedAreas += node.bounds()
                 generateSequence(parent) { it.parent }.forEach { excludedParents.add(it) }
                 return
             }
@@ -122,6 +125,7 @@ internal class WindowProbe(
         if (content != null && !area.intersect(content.rect)) throw Halt("No viewport")
         val blocks = mutableListOf<TextBlock>()
         val suppressed = mutableSetOf<Entry>()
+        val visualNodes = mutableSetOf<Entry>()
         val descendants = mutableMapOf<Entry, MutableList<ChildText>>()
         var markers = 0
         var located = 0
@@ -144,7 +148,13 @@ internal class WindowProbe(
             if (label != null) {
                 suppressed += item
                 if (!n.isClickable || item.rect.height() > area.height() / 10) {
-                    blocks += TextBlock(item.order, item.rect, label, false)
+                    val visual = label in setOf("Image omitted.", "Graph omitted.", "Diagram omitted.")
+                    val value = if (visual && item !in excludedParents) {
+                        visualNodes += item
+                        val description = brief(n.contentDescription?.toString()) ?: brief(n.text?.toString())
+                        catalog.mark(Visual(label, description, n.uniqueId))
+                    } else label
+                    blocks += TextBlock(item.order, item.rect, value, false)
                     markers++
                 }
             } else candidates += item
@@ -219,7 +229,11 @@ internal class WindowProbe(
                         region = TargetRegion(parent.order, kind, key, parent.rect.box())
                     }
                 }
-                Fragment(block.value, rect.box(), region, entry.node.isHeading, entry in suppressed)
+                val visual = entry in visualNodes
+                val crop = visual && rect == entry.rect && entry.node.childCount == 0 &&
+                    rect.width() >= 80 && rect.height() >= 80 &&
+                    protectedAreas.none { it.isEmpty || Rect.intersects(it, rect) }
+                Fragment(block.value, rect.box(), region, entry.node.isHeading, visual, crop)
             }
             discover(targets(source, fragments, area.box()))
         }

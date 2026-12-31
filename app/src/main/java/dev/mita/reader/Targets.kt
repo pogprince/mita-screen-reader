@@ -10,10 +10,11 @@ internal data class Bounds(val left: Int, val top: Int, val right: Int, val bott
 
 internal data class TargetRegion(val order: Int, val kind: Kind, val id: String?, val bounds: Bounds)
 internal data class Fragment(val text: String, val bounds: Bounds, val region: TargetRegion?,
-                             val heading: Boolean = false, val visual: Boolean = false)
+                             val heading: Boolean = false, val visual: Boolean = false, val cropAllowed: Boolean = false)
 internal data class Target(val source: Source, val kind: Kind, val bounds: Bounds, val text: String,
                            val id: String? = null, val startKnown: Boolean = false,
-                           val endKnown: Boolean = false, val band: Pair<Int, Int>? = null)
+                           val endKnown: Boolean = false, val band: Pair<Int, Int>? = null,
+                           val cropAllowed: Boolean = false)
 
 private val articleEnd = Regex("(?i)^(comments?|related (articles|stories|posts)|recommended for you|more stories|you may also like|leave a reply)\\b.*")
 private val excluded = Regex("(^|_)(comments?|replies|reply|recommendations?|related|footer|navigation|navbar|toolbar|composer|actions|advertisement|promoted|sponsored|ad)(_|$)")
@@ -46,7 +47,7 @@ internal fun targets(source: Source, parts: List<Fragment>, viewport: Bounds): L
     }
     for (part in parts) {
         if (part.visual) out += Target(source, Kind.VISUAL, part.bounds, part.text,
-            startKnown = true, endKnown = true)
+            startKnown = true, endKnown = true, cropAllowed = part.cropAllowed)
         else if (part.region == null && hasWords(part.text))
             out += Target(source, Kind.SECTION, part.bounds, part.text)
     }

@@ -27,7 +27,7 @@ internal fun clipToViewport(raw: String, count: Int, visible: (Int) -> Boolean):
 private val urls = Regex("""(?i)\b(?:https?://|www\.)\S+""")
 private val words = Regex("""\S+""")
 
-internal fun clean(value: String) = value.replace(urls, "").trim()
+internal fun clean(value: String) = value.replace(urls, "").replace("\uE000", "").replace("\uE001", "").trim()
 
 internal fun marker(role: String): String? {
     val kind = role.lowercase().substringAfterLast('.').trim()

@@ -158,7 +158,8 @@ class ReaderService : AccessibilityService() {
         main.postDelayed(expire, 45_000)
         task = worker.submit {
             try {
-                val window = WindowProbe(this, ScrollSignal(), across)
+                val catalog = VisualCatalog()
+                val window = WindowProbe(this, ScrollSignal(), across, catalog)
                 val source = window.identify()
                 if (expected != null && expected != source) throw Halt("Window changed")
                 var options = emptyList<Target>()
@@ -171,12 +172,12 @@ class ReaderService : AccessibilityService() {
                         options.isEmpty() -> panel?.notice("No clear target. Choose a section manually.",
                             listOf("Read" to ::manual, "Close" to { reset() }))
                         kind != null && options.size == 1 && options.first().kind == kind ->
-                            startScan(options.first())
+                            choose(options.first(), catalog)
                         else -> {
                             panel?.hide()
                             try {
                                 picker = SelectionOverlay(this, options,
-                                    { if (id == generation) startScan(it) }, { reset() })
+                                    { if (id == generation) choose(it, catalog) }, { reset() })
                                 watchSelection(id, source)
                             } catch (_: RuntimeException) {
                                 reset("Could not show selection")
@@ -193,7 +194,62 @@ class ReaderService : AccessibilityService() {
         }
     }
 
-    private fun startScan(target: Target? = null, expected: Source? = target?.source) {
+    private fun choose(target: Target, catalog: VisualCatalog) {
+        val image = catalog.get(target.text)
+        if (target.kind != Kind.VISUAL || image == null || image.label != null ||
+            !target.cropAllowed || android.os.Build.VERSION.SDK_INT < 34) {
+            startScan(target, catalog = catalog)
+            return
+        }
+        haltScan()
+        panel?.notice("Check the selected image offline? Android captures this app window. Only the image crop goes to local recognition. Nothing is saved.",
+            listOf("Check" to { analyze(target, image, catalog) },
+                "Cancel" to { reset() }))
+        main.postDelayed(expire, 30_000)
+    }
+
+    private fun analyze(target: Target, image: Visual, catalog: VisualCatalog) {
+        haltScan()
+        val id = generation
+        val across = prefs.getBoolean(ENABLED, false)
+        panel?.notice("Checking image offline…", listOf("Cancel" to { reset() }))
+        main.postDelayed({ if (generation == id) reset("Image check timed out") }, 7500)
+        task = worker.submit {
+            val window = WindowProbe(this, ScrollSignal(), across, catalog)
+            val start = SystemClock.elapsedRealtime()
+            val description = try {
+                LocalVision(this).analyze(target, image) {
+                    var current = false
+                    if (window.identify() == target.source) {
+                        window.sample(target.source, {
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                        }) { current = it.singleOrNull { item -> item == target } != null }
+                    }
+                    current
+                }
+            } catch (_: InterruptedException) {
+                return@submit
+            } catch (_: Exception) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            val elapsed = SystemClock.elapsedRealtime() - start
+            val memory = android.os.Debug.getPss() / 1024
+            val document = catalog.document(target.source, target.text, true, description)
+            main.post {
+                if (id == generation) {
+                    LocalVision.lastCheck = "Last image check · $elapsed ms · $memory MiB app memory"
+                    begin(document.speech)
+                }
+            }
+        }
+    }
+
+    private fun startScan(target: Target? = null, expected: Source? = target?.source,
+                          catalog: VisualCatalog = VisualCatalog()) {
         haltScan()
         val id = generation
         val across = prefs.getBoolean(ENABLED, false)
@@ -209,7 +265,7 @@ class ReaderService : AccessibilityService() {
         scanning(0)
         task = worker.submit {
             val result = try {
-                val window = WindowProbe(this, movement, across)
+                val window = WindowProbe(this, movement, across, catalog)
                 val source = window.identify()
                 if (expected != null && expected != source) throw Halt("Window changed")
                 submit {
@@ -221,7 +277,7 @@ class ReaderService : AccessibilityService() {
                     }
                 }
                 val tracker = target?.let(::TargetTracker)
-                Scan(source, { check ->
+                val collected = Scan(source, { check ->
                     if (tracker == null) window.sample(source, check)
                     else {
                         var available = emptyList<Target>()
@@ -230,12 +286,15 @@ class ReaderService : AccessibilityService() {
                     }
                 }, SystemClock::elapsedRealtime,
                     moved = movement::consume, committed = { text ->
-                        val count = countWords(text)
+                        val speech = catalog.document(source, text, false).speech
+                        val count = countWords(speech)
                         submit {
-                            snapshot = text
+                            snapshot = speech
                             scanning(count)
                         }
                     }).run {}
+                val document = catalog.document(source, collected.text, collected.reachedEnd)
+                collected.copy(text = document.speech)
             } catch (_: InterruptedException) {
                 return@submit
             } catch (e: Halt) {

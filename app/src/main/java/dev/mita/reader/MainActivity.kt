@@ -20,11 +20,14 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var performance: TextView
     private lateinit var instruction: TextView
     private val muted = 0xff49636b.toInt()
 
     override fun onResume() {
         super.onResume()
+        performance.text = LocalVision.lastCheck.orEmpty()
+        performance.visibility = if (LocalVision.lastCheck == null) View.GONE else View.VISIBLE
         val enabled = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo.serviceInfo.packageName == packageName }
@@ -129,9 +132,17 @@ class MainActivity : Activity() {
             gap(10)
             addView(label("Use the slider to jump between paragraphs. Minimize with − and end with ×. Turn off MITA Reader in Accessibility to remove the bubble.", 16, muted))
             gap(18)
+            addView(label("Offline commands and images", 18, INK, true))
+            gap(6)
+            addView(label("Voice listens for one command. Try “Read this response”. If your phone has no offline English recognition, use Read instead.", 15, muted))
+            gap(6)
+            addView(label("Tap an image in Select section for its description. On Android 14 or later, Check can look for printed words or a likely subject in an unlabeled image.", 15, muted))
+            performance = label("", 14, muted)
+            addView(performance)
+            gap(18)
             addView(label("Privacy", 18, INK, true))
             gap(6)
-            addView(label("Accessibility lets MITA inspect windows and swipe. Reading starts only when you tap. Avoid sensitive screens. Text stays in memory and goes to your installed offline English speech engine. Nothing is saved except your preferences.", 15, muted))
+            addView(label("Accessibility lets MITA inspect the current app and swipe. Only Check requests a temporary app-window screenshot. Only the selected area goes to local recognition. MITA keeps no recordings, screenshots or reading history. Avoid sensitive screens.", 15, muted))
             gap(24)
         }
         val scroll = ScrollView(this).apply {
